@@ -54,6 +54,20 @@ function partirLineas(ctx, txt, ancho) {
   if (l) out.push(l); return out;
 }
 
+/* Para la voz: «7… Cf3#» → «caballo a f3, jaque mate»; quita los números de jugada y lee las piezas */
+const PIEZA_VOZ = { R: 'rey', D: 'dama', T: 'torre', A: 'alfil', C: 'caballo' };
+function hablable(t) {
+  return String(t)
+    .replace(/\bO-O-O\b/g, 'enroque largo').replace(/\bO-O\b/g, 'enroque corto')
+    .replace(/\b\d+\s*(\.|…)\s*/g, '')
+    .replace(/\b([RDTAC])?([a-h])?([1-8])?(x)?([a-h][1-8])(?:=([DTAC]))?([+#])?(?=[\s.,;:)!?]|$)/g, (m, p, f, r, x, a, c, j) => {
+      if (!p && !x && !c && !j && !f && !r) return a;   // una casilla sola
+      const quien = p ? PIEZA_VOZ[p] : 'peón';
+      return quien + (x ? ' come en ' : ' a ') + a + (c ? ', y corona ' + PIEZA_VOZ[c] : '') + (j === '#' ? ', jaque mate' : j === '+' ? ', jaque' : '');
+    })
+    .replace(/%/g, ' por ciento').replace(/[()]/g, ', ');
+}
+
 /* ───── El reproductor ───── */
 function Reproductor(canvas) {
   const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
@@ -89,9 +103,30 @@ function Reproductor(canvas) {
   const bucle = () => { if (!vivo) return; pintar(); raf = requestAnimationFrame(bucle); };
   bucle();
   const dormir = ms => new Promise(ok => setTimeout(ok, ms));
+  /* 0.62.0: la voz 1 (Piper carlfm, voz/voz.js). Suena por Web Audio y entra también en el vídeo grabado.
+     Si no carga, la voz del sistema (speechSynthesis), como antes. */
+  let ac = null, destino = null, sonando = null, piper = null, piperFallo = false;
+  const audioCtx = () => { if (!ac) { const A = root.AudioContext || root.webkitAudioContext; if (A) { ac = new A(); destino = ac.createMediaStreamDestination ? ac.createMediaStreamDestination() : null; } } if (ac && ac.state === 'suspended') ac.resume(); return ac; };
+  this.prepararVoz = async (base, progreso) => {
+    audioCtx();
+    if (piper || piperFallo || !root.VozPiper) return !!piper;
+    try { piper = await root.VozPiper.cargar(base, progreso); } catch (e) { piperFallo = true; console.warn('voz 1:', e && e.message); }
+    return !!piper;
+  };
+  this.tieneVoz1 = () => !!piper;
+  const hablarPiper = (txt, mi) => new Promise(async ok => {
+    try {
+      const c = audioCtx(), b = await piper.audio(hablable(txt), c);
+      if (mi !== gen) return ok();
+      const src = c.createBufferSource(); src.buffer = b; src.connect(c.destination); if (destino) src.connect(destino);
+      let hecho = false; const fin = () => { if (!hecho) { hecho = true; if (sonando === src) sonando = null; ok(); } };
+      sonando = src; src.onended = fin; setTimeout(fin, b.duration * 1000 + 1500); src.start();   // por si el audio está en pausa (iPhone sin toque)
+    } catch (e) { console.warn('voz 1:', e && e.message); setTimeout(ok, 1600); }
+  });
   const hablar = (txt, g) => new Promise(ok => {
     est.sub = txt;
     const min = Math.max(1600, String(txt).split(/\s+/).length * 380);
+    if (voz && piper) return hablarPiper(txt, gen).then(ok);
     if (!voz || !root.speechSynthesis) return setTimeout(ok, min);
     try {
       const u = new SpeechSynthesisUtterance(String(txt).replace(/(\d+)…/g, '$1, las negras,').replace(/#/g, ' mate').replace(/\+/g, ' jaque'));
@@ -108,8 +143,9 @@ function Reproductor(canvas) {
     const paso = () => { const t = Math.min(1, (performance.now() - t0) / 450); est.anim.t = t; if (t < 1 && vivo) requestAnimationFrame(paso); else { est.anim = null; ok(); } };
     paso();
   });
-  this.voz = v => { voz = v; if (!v && root.speechSynthesis) speechSynthesis.cancel(); };
-  this.parar = () => { gen++; if (root.speechSynthesis) speechSynthesis.cancel(); };
+  const callar = () => { if (root.speechSynthesis) speechSynthesis.cancel(); if (sonando) { try { sonando.stop(); } catch (e) {} sonando = null; } };
+  this.voz = v => { voz = v; if (!v) callar(); };
+  this.parar = () => { gen++; callar(); };
   this.cerrar = () => { this.parar(); vivo = false; cancelAnimationFrame(raf); };
   /* Reproduce un guion: [{t:'pos'|'jugar'|'decir'|'cartel'|'esperar'|'limpiar', …}] */
   this.reproducir = async (guion, alPaso) => {
@@ -138,13 +174,17 @@ function Reproductor(canvas) {
   this.grabar = async (guion, alPaso) => {
     if (!canvas.captureStream || !root.MediaRecorder) return null;
     const tipos = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'], tipo = tipos.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
-    const rec = new MediaRecorder(canvas.captureStream(30), tipo ? { mimeType: tipo } : {}), trozos = [];
+    const flujo = canvas.captureStream(30);
+    if (piper && voz && destino) destino.stream.getAudioTracks().forEach(t => flujo.addTrack(t));   // la voz 1 dentro del vídeo
+    const tiposA = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const tipo2 = flujo.getAudioTracks().length ? tiposA.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || tipo : tipo;
+    const rec = new MediaRecorder(flujo, tipo2 ? { mimeType: tipo2 } : {}), trozos = [];
     rec.ondataavailable = e => { if (e.data && e.data.size) trozos.push(e.data); };
     const listo = new Promise(ok => { rec.onstop = ok; });
     rec.start(500);
     const ok = await this.reproducir(guion, alPaso);
     rec.stop(); await listo;
-    return ok ? new Blob(trozos, { type: tipo || 'video/webm' }) : null;
+    return ok ? new Blob(trozos, { type: tipo2 || 'video/webm' }) : null;
   };
 }
 
@@ -192,5 +232,5 @@ function guionPartida(an, lado, nombre, opc) {
   return g;
 }
 
-root.Leccion = { Reproductor, tablero, guionError, guionPartida };
+root.Leccion = { hablable, Reproductor, tablero, guionError, guionPartida };
 })(typeof self !== 'undefined' ? self : this);

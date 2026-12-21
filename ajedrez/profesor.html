@@ -154,6 +154,7 @@ textarea{width:100%; min-height:130px; font:13px/1.4 var(--mono)}
 <script src="motor.js"></script>
 <script src="profesor.js"></script>
 <script src="leccion.js"></script>
+<script src="voz/voz.js"></script>
 <script>
 'use strict';
 const M = self.AjedrezMotor, P = self.Profesor, L = self.Leccion, $ = s => document.querySelector(s);
@@ -376,10 +377,19 @@ $('#bLote').onclick = async () => {
 
 /* ───── El vídeo ───── */
 let rep = null, guionActual = null, voz = true;
-function verVideo(g) {
+async function verVideo(g) {
   guionActual = g; $('#video').hidden = false; $('#vNota').textContent = '';
   if (!rep) rep = new L.Reproductor($('#vCanvas'));
-  rep.voz(voz); rep.reproducir(g);
+  rep.voz(voz); rep.parar();
+  // la voz 1 (Piper carlfm): la primera vez se descarga (unos 57 MB) y queda guardada
+  if (voz && !rep.tieneVoz1()) {
+    rep.est.cartel = { grande: 'Preparando la voz', peque: 'Solo la primera vez: unos 57 MB.' };
+    const ok = await rep.prepararVoz('voz/', f => { rep.est.cartel = { grande: 'Preparando la voz', peque: `Descargando: ${Math.round(f * 100)}% (solo la primera vez)` }; });
+    rep.est.cartel = null;
+    if (!ok) $('#vNota').textContent = 'La voz 1 no ha cargado: uso la del móvil.';
+    if (guionActual !== g || $('#video').hidden) return;
+  }
+  rep.reproducir(g);
 }
 $('#bVideo').onclick = () => {
   if (!actual) return;
@@ -391,7 +401,7 @@ $('#vVoz').onclick = () => { voz = !voz; $('#vVoz').setAttribute('aria-pressed',
 $('#vCerrar').onclick = () => { if (rep) rep.parar(); $('#video').hidden = true; };
 $('#vGrabar').onclick = async () => {
   if (!guionActual || !rep) return;
-  rep.parar(); $('#vNota').textContent = 'Grabando el vídeo (los subtítulos quedan dentro; la voz no se graba)…';
+  rep.parar(); $('#vNota').textContent = rep.tieneVoz1() && voz ? 'Grabando el vídeo con la voz y los subtítulos…' : 'Grabando el vídeo (con subtítulos; la voz del móvil no se puede grabar)…';
   const blob = await rep.grabar(guionActual);
   if (!blob) { $('#vNota').textContent = 'Este aparato no deja grabar el vídeo.'; return; }
   const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', nombre = `leccion-ajedrez.${ext}`;

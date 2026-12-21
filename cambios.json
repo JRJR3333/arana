@@ -1,5 +1,18 @@
 [
  {
+  "v": "0.62.0",
+  "fecha": "2026-12-21",
+  "mejoras": [
+   {
+    "id": "0.62.0-1",
+    "tipo": "funcionalidad",
+    "titulo": "La voz 1 en todos los vídeos del profesor",
+    "detalle": "Los vídeos de sus errores hablan con la voz 1 (Piper, voz española carlfm), hecha en el propio móvil y sin internet después de la primera vez (descarga unos 57 MB). Las jugadas se leen con palabras («caballo come en f7, jaque»). Al pulsar «Guardar vídeo», la voz queda dentro del archivo. Si la voz no carga, uso la del móvil como antes.",
+    "probar": "Abra un error en el profesor y pulse «▶ Vídeo»: tras la primera descarga debe oírse la voz 1; luego pulse «Guardar vídeo» y compruebe que el archivo suena."
+   }
+  ]
+ },
+ {
   "v": "0.61.0",
   "fecha": "2026-12-21",
   "mejoras": [
