@@ -1,6 +1,6 @@
 // Guarda la app para que abra sin conexión. Cambie la versión al publicar cambios.
-const V = 'arana-v56';
-const FILES = ['./', './index.html', './ajedrez/', './ajedrez/index.html', './ajedrez/motor.js', './ajedrez/sala.js', './ajedrez/worker.js', './ajedrez/gpu.js', './ajedrez/red.js', './ajedrez/mcts.js', './ajedrez/gpu.html', './ajedrez/piezas.js', './ajedrez/profesor.html', './ajedrez/profesor.js', './ajedrez/leccion.js', './ajedrez/voz/voz.js', './ajedrez/stockfish/stockfish-19-lite-single.js', './ajedrez/stockfish/stockfish-19-lite-single.wasm', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const V = 'arana-v57';
+const FILES = ['./', './index.html', './ajedrez/', './ajedrez/index.html', './ajedrez/motor.js', './ajedrez/sala.js', './ajedrez/worker.js', './ajedrez/gpu.js', './ajedrez/red.js', './ajedrez/mcts.js', './ajedrez/gpu.html', './ajedrez/piezas.js', './ajedrez/profesor.html', './ajedrez/profesor.js', './ajedrez/leccion.js', './ajedrez/clases.html', './ajedrez/clases/dibujo.js', './ajedrez/clases/indice.json', './ajedrez/voz/voz.js', './ajedrez/stockfish/stockfish-19-lite-single.js', './ajedrez/stockfish/stockfish-19-lite-single.wasm', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
