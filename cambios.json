@@ -20,8 +20,8 @@
    {
     "id": "0.61.0-3",
     "tipo": "funcionalidad",
-    "titulo": "Adaptado a su Elo y a sus fallos de siempre",
-    "detalle": "El Elo de la partida decide el nivel: por debajo de 1000 solo enseño errores graves y errores; desde 1000, también imprecisiones. «Analizar las últimas 10» guarda qué tipo de fallo comete (piezas sin defensa, mates que no ve…) y el vídeo empieza por el que más se le repite.",
+    "titulo": "Adaptado a su Elo, a su ritmo y a sus fallos de siempre",
+    "detalle": "Leo sus estadísticas de chess.com (Elo y récord en rápidas, blitz, bala y diarias). Su nivel real es el de rápidas; por debajo de 1000 solo enseño errores graves y errores. «Analizar las últimas 10» (por ritmo) guarda qué fallo comete más (piezas sin defensa, amenazas que no ve…), cuántos errores hace con prisa según el reloj de cada jugada, y cuántas pierde por tiempo o abandona. El vídeo empieza por el fallo que más se le repite.",
     "probar": "Pulse «Analizar las últimas 10 y ver mis fallos»: abajo debe salir «Lo que más le cuesta» con cuántas veces le pasa."
    }
   ]

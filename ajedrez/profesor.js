@@ -43,7 +43,7 @@ function quitarRuido(mt) {
   let s = mt.replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ');
   let r = '', d = 0;
   for (const ch of s) { if (ch === '(') d++; else if (ch === ')') d = Math.max(0, d - 1); else if (!d) r += ch; }
-  return r.replace(/\$\d+/g, ' ').replace(/\d+\.(\.\.)?/g, ' ').replace(/(1-0|0-1|1\/2-1\/2|\*)\s*$/, ' ');
+  return r.replace(/\$\d+/g, ' ').replace(/(^|\s)\d+\.(\.\.)?/g, ' ').replace(/(1-0|0-1|1\/2-1\/2|\*)\s*$/, ' ');
 }
 function buscarSAN(pos, tok) {
   tok = tok.replace(/[+#!?]+$/g, '').replace(/^0-0-0$/, 'O-O-O').replace(/^0-0$/, 'O-O').replace(/([a-h][18])([NBRQ])$/, '$1=$2');
@@ -58,14 +58,17 @@ function buscarSAN(pos, tok) {
 }
 function leerPartida(txt) {
   const tags = {}; txt.replace(/\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]/g, (_, k, v) => { tags[k] = v; return ''; });
-  const fen0 = tags.FEN || M.INICIO, pos = new M.Pos(fen0), ucis = [], sans = [];
-  const toks = quitarRuido(txt.replace(/\[[^\]]*\]/g, ' ')).split(/\s+/).filter(Boolean);
+  const fen0 = tags.FEN || M.INICIO, pos = new M.Pos(fen0), ucis = [], sans = [], reloj = [];
+  // el reloj de chess.com y Lichess: {[%clk 0:02:59.5]} detrás de cada jugada → segundos que le quedaban
+  const sinTags = txt.replace(/^\s*\[\w+\s+"(?:[^"\\]|\\.)*"\]\s*$/gm, ' ').replace(/\[%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)\]/g, (_, h, m, s) => ` }§clk:${+h * 3600 + +m * 60 + +s}{ `);
+  const toks = quitarRuido(sinTags).split(/\s+/).filter(Boolean);
   for (const t of toks) {
+    if (t.startsWith('§clk:')) { if (ucis.length) reloj[ucis.length - 1] = +t.slice(5); continue; }
     const m = buscarSAN(pos, t);
     if (!m) return { tags, fen0, ucis, sans, error: `No entiendo la jugada «${t}» (después de ${sans.length} medias jugadas).` };
     sans.push(M.san(pos, m)); ucis.push(M.uci(m)); pos.make(m);
   }
-  return { tags, fen0, ucis, sans, error: ucis.length ? '' : 'La partida no tiene jugadas.' };
+  return { tags, fen0, ucis, sans, reloj: reloj.length ? reloj : null, error: ucis.length ? '' : 'La partida no tiene jugadas.' };
 }
 function leerPGN(txt) { return partirPGN(txt).map(leerPartida); }
 
@@ -165,7 +168,7 @@ function explicar(j) {
   } else if (ganable >= 2 && mejor && ((mejor >> 17) & 3)) {
     const pz = tipo(pos, M.mTo(mejor)) || 1;
     causa = 'captura-perdida';
-    texto = `Podías ganar ${ARTI[pz]} ${NOMBRE[pz]} de ${casilla(M.mTo(mejor))} con ${laMejor}. Tu rival lo había dejado sin defensa.`;
+    texto = `Podías ganar ${ARTI[pz]} ${NOMBRE[pz]} de ${casilla(M.mTo(mejor))} con ${laMejor}. Tu rival ${LO[pz]} había dejado sin defensa.`;
   } else if (ganable >= 2) {
     causa = 'tactica-perdida';
     texto = `Había una jugada que ganaba material: ${laMejor} (${lineaSAN(j.fen, j.lineaMejor, 4)}). Ganabas ${puntos(ganable)}.`;
@@ -217,7 +220,19 @@ async function analizar(partida, uci, opc) {
       mejor: ev[i].best, lineaMejor: ev[i].pv, respuesta: ev[i + 1].pv, evAntes: ev[i], evDespues: { mate: ev[i + 1].mate == null ? null : ev[i + 1].mate, cp: ev[i + 1].cp },
       cpAntes: ev[i].cpW, cpDespues: ev[i + 1].cpW, caida: Math.round(caida * 10) / 10, precision: precision(caida), tipo: t
     };
-    if (t && (o.lado === 2 || o.lado === lado)) Object.assign(j, explicar(j));
+    // el reloj: cuánto le quedaba al jugar y cuánto pensó (con el incremento del PGN, «180+2»)
+    const rl = partida.reloj;
+    if (rl && rl[i] != null) {
+      const base = +((/^(\d+)/.exec(partida.tags.TimeControl || '') || [0, 0])[1]) || 0;
+      const inc = +((/\+(\d+)/.exec(partida.tags.TimeControl || '') || [0, 0])[1]), antes = i >= 2 ? rl[i - 2] : +((/^(\d+)/.exec(partida.tags.TimeControl || '') || [0, 0])[1]) || null;
+      j.reloj = rl[i]; if (antes != null) j.pensado = Math.max(0, Math.round((antes - rl[i] + inc) * 10) / 10);
+      j.deprisa = j.pensado != null && j.pensado < 2 && base >= 300;   // jugar en 2 s solo es «deprisa» si la partida es de 5 minutos o más
+      j.apuro = rl[i] < 10 || (antes && rl[i] < 0.1 * (+((/^(\d+)/.exec(partida.tags.TimeControl || '') || [0, 0])[1]) || 0));
+    }
+    if (t && (o.lado === 2 || o.lado === lado)) {
+      Object.assign(j, explicar(j));
+      if (j.reloj != null && (j.apuro || j.deprisa)) j.texto += j.apuro ? ` Lo jugaste con solo ${Math.round(j.reloj)} segundos en el reloj: con prisa se ven menos cosas.` : ` La jugaste en ${j.pensado} ${j.pensado === 1 ? 'segundo' : 'segundos'}: con un momento más quizá lo habrías visto.`;
+    }
     jugadas.push(j);
   }
   return { partida, ev: ev.map(e => e.cpW), jugadas, resumen: resumir(jugadas, o.lado) };
@@ -227,7 +242,7 @@ function resumir(jugadas, lado) {
   for (const l of [0, 1]) {
     const js = jugadas.filter(j => j.lado === l);
     r[l] = { precision: js.length ? Math.round(js.reduce((a, j) => a + j.precision, 0) / js.length) : 0, grave: 0, error: 0, imprecision: 0, causas: {} };
-    for (const j of js) if (j.tipo) { r[l][j.tipo]++; if (j.causa) r[l].causas[j.causa] = (r[l].causas[j.causa] || 0) + 1; }
+    for (const j of js) if (j.tipo) { r[l][j.tipo]++; if (j.causa) r[l].causas[j.causa] = (r[l].causas[j.causa] || 0) + 1; if (j.tipo !== 'imprecision' && (j.apuro || j.deprisa)) r[l].conPrisa = (r[l].conPrisa || 0) + 1; }
   }
   const mias = jugadas.filter(j => j.tipo && j.causa && (lado === 2 || j.lado === lado));
   r.peores = mias.slice().sort((a, b) => b.caida - a.caida).slice(0, 5).sort((a, b) => a.i - b.i);
@@ -259,12 +274,38 @@ async function partidasChessCom(usuario, n, f) {
   if (a.status === 404) throw new Error('chess.com no conoce a «' + usuario + '».');
   if (!a.ok) throw new Error('chess.com no contesta (' + a.status + ').');
   const meses = ((await a.json()).archives || []).slice().reverse(), out = [];
-  for (const mes of meses.slice(0, 3)) {
+  for (const mes of meses.slice(0, 4)) {
     const r = await f(mes); if (!r.ok) continue;
     const gs = ((await r.json()).games || []).filter(g => g.rules === 'chess' && g.pgn).reverse();
     for (const g of gs) { out.push({ pgn: g.pgn, url: g.url, fin: g.end_time, ritmo: g.time_class, blancas: g.white && g.white.username, negras: g.black && g.black.username }); if (out.length >= (n || 20)) return out; }
   }
   return out;
+}
+/* Sus estadísticas de chess.com: Elo y récord por ritmo (rápidas, blitz, bala, diarias) y los problemas */
+const RITMOS = { rapid: 'Rápidas', blitz: 'Blitz', bullet: 'Bala', daily: 'Diarias' };
+async function estadisticasChessCom(usuario, f) {
+  f = f || fetch;
+  const r = await f(`https://api.chess.com/pub/player/${encodeURIComponent(String(usuario).trim().toLowerCase())}/stats`);
+  if (!r.ok) throw new Error('chess.com no da las estadísticas (' + r.status + ').');
+  const d = await r.json(), out = { ritmos: {} };
+  for (const k in RITMOS) {
+    const x = d['chess_' + k]; if (!x || !x.last) continue;
+    const rc = x.record || {}, n = (rc.win || 0) + (rc.loss || 0) + (rc.draw || 0);
+    out.ritmos[k] = { elo: x.last.rating, mejor: x.best && x.best.rating, ganadas: rc.win || 0, perdidas: rc.loss || 0, tablas: rc.draw || 0, partidas: n, pct: n ? Math.round(100 * ((rc.win || 0) + (rc.draw || 0) / 2) / n) : 0 };
+  }
+  if (d.tactics && d.tactics.highest) out.problemas = d.tactics.highest.rating;
+  return out;
+}
+/* Lo que más falla en cada ritmo: historial [{ritmo, causas, grave, error, precision}] → {ritmo: {n, precision, graves por partida, causas ordenadas}} */
+function porRitmo(historial) {
+  const r = {};
+  for (const e of historial || []) {
+    const k = e.ritmo || 'otro', x = r[k] || (r[k] = { n: 0, prec: 0, graves: 0, errores: 0, causas: {} });
+    x.n++; x.prec += e.precision || 0; x.conPrisa = (x.conPrisa || 0) + (e.conPrisa || 0); if (e.fin === 'tiempo') x.tiempo = (x.tiempo || 0) + 1; if (e.fin === 'abandono') x.abandono = (x.abandono || 0) + 1; x.graves += e.grave || 0; x.errores += e.error || 0;
+    for (const c in e.causas || {}) if (c !== 'posicion') x.causas[c] = (x.causas[c] || 0) + e.causas[c];
+  }
+  for (const k in r) { const x = r[k]; x.precision = Math.round(x.prec / x.n); x.gravesPorPartida = Math.round(10 * x.graves / x.n) / 10; x.orden = Object.entries(x.causas).sort((a, b) => b[1] - a[1]); delete x.prec; }
+  return r;
 }
 async function partidasLichess(usuario, n, f) {
   f = f || fetch;
@@ -281,7 +322,7 @@ function ladoDe(tags, usuario) {
   return -1;
 }
 
-const API = { NIVELES, eloDe, nivel, repetidos, elegir, leerPGN, leerPartida, partirPGN, crearUCI, analizar, explicar, resumir, partidasChessCom, partidasLichess, ladoDe,
+const API = { RITMOS, estadisticasChessCom, porRitmo, NIVELES, eloDe, nivel, repetidos, elegir, leerPGN, leerPartida, partirPGN, crearUCI, analizar, explicar, resumir, partidasChessCom, partidasLichess, ladoDe,
   sanES, decir, lineaSAN, comoVa, ganarPct, pctPara, precision, UMBRAL, TIPO, CONSEJO, CAUSA_TXT, NOMBRE, material };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Profesor = API;
 })(typeof self !== 'undefined' ? self : this);

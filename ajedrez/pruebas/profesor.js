@@ -7,7 +7,7 @@ const PGN = `[Event "Live Chess"]
 [Result "0-1"]
 [ECO "C50"]
 
-1. e4 {[%clk 0:09:58]} e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5?? (4. Nxd4 exd4) Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3# 0-1
+1. e4 {[%clk 0:09:58.4]} e5 {[%clk 0:09:57]} 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5?? (4. Nxd4 exd4) Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3# 0-1
 
 [Event "Otra"]
 [White "A"]
@@ -20,6 +20,7 @@ const gs = P.leerPGN(PGN);
 if (gs.length !== 2) fallo('esperaba 2 partidas, hay ' + gs.length);
 for (const g of gs) if (g.error) fallo(g.error);
 if (gs[0].ucis.length !== 14 || gs[1].ucis.length !== 7) fallo('jugadas mal contadas');
+if (!gs[0].reloj || gs[0].reloj[0] !== 598.4 || gs[0].reloj[1] !== 597) fallo('reloj [%clk]');
 if (P.ladoDe(gs[0].tags, 'jrj3333') !== 0 || P.ladoDe(gs[1].tags, 'JRJ3333') !== 1) fallo('ladoDe');
 if (!P.leerPartida('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. 0-0 Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7').ucis.length === 20) fallo('enroque 0-0 / Nbd7');
 const ch = spawn(process.execPath, [path.join(__dirname, '../stockfish/stockfish-19-lite-single.js')], { stdio: 'pipe' });

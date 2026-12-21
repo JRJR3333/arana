@@ -4,7 +4,7 @@
 (function (root) {
 'use strict';
 const M = root.AjedrezMotor, P = root.Profesor;
-const C = { claro: '#e9edf5', oscuro: '#7a8bb0', fondo: '#090a14', rojo: '#ff4f6d', verde: '#3dff99', ambar: '#ffb340', cian: '#5ee8ff', tinta: '#fff' };
+const C = { claro: '#eeeed2', oscuro: '#769656', ultima: 'rgba(246,246,105,.75)', fondo: '#090a14', rojo: '#ff4f6d', verde: '#3dff99', ambar: '#ffb340', cian: '#5ee8ff', tinta: '#fff' };
 const IMG = {};
 for (const k in (root.PIEZAS_SVG || {})) { const i = new Image(); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(root.PIEZAS_SVG[k]); IMG[k] = i; }
 const claveImg = p => (p >> 3 ? 'b' : 'w') + ' PNBRQK'[p & 7];
@@ -16,13 +16,16 @@ function tablero(ctx, x, y, L, est) {
   for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
     const sq = r * 16 + f, [px, py] = xy(sq);
     ctx.fillStyle = (r + f) % 2 ? C.claro : C.oscuro; ctx.fillRect(px, py, q + .5, q + .5);
+    if (est.ultima && (est.ultima[0] === sq || est.ultima[1] === sq)) { ctx.fillStyle = C.ultima; ctx.fillRect(px, py, q + .5, q + .5); }
     const mk = est.marcas && est.marcas[sq]; if (mk) { ctx.fillStyle = mk; ctx.globalAlpha = .45; ctx.fillRect(px, py, q, q); ctx.globalAlpha = 1; }
   }
-  ctx.font = `600 ${Math.round(q * .2)}px ui-monospace,Menlo,monospace`; ctx.fillStyle = 'rgba(9,10,20,.55)';
-  for (let i = 0; i < 8; i++) {
+  ctx.font = `700 ${Math.round(q * .19)}px -apple-system,Segoe UI,Roboto,sans-serif`;
+  for (let i = 0; i < 8; i++) {   // coordenadas dentro de las casillas, del color de la casilla contraria
     const fl = g ? 7 - i : i, rk = g ? i : 7 - i;
-    ctx.fillText('abcdefgh'[fl], x + i * q + q * .06, y + L - q * .06);
-    ctx.fillText(String(rk + 1), x + q * .06, y + i * q + q * .24);
+    ctx.fillStyle = (i % 2) ? C.oscuro : C.claro;
+    ctx.fillText('abcdefgh'[fl], x + i * q + q * .78, y + L - q * .07);
+    ctx.fillStyle = (i % 2) ? C.claro : C.oscuro;
+    ctx.fillText(String(rk + 1), x + q * .06, y + i * q + q * .22);
   }
   const an = est.anim;
   for (let s = 0; s < 128; s++) {
@@ -101,7 +104,7 @@ function Reproductor(canvas) {
   });
   const animar = (m) => new Promise(ok => {
     const p = est.pos.b[M.mFrom(m)], t0 = performance.now();
-    est.pos.make(m); est.anim = { p, de: M.mFrom(m), a: M.mTo(m), t: 0 };
+    est.pos.make(m); est.anim = { p, de: M.mFrom(m), a: M.mTo(m), t: 0 }; est.ultima = [M.mFrom(m), M.mTo(m)];
     const paso = () => { const t = Math.min(1, (performance.now() - t0) / 450); est.anim.t = t; if (t < 1 && vivo) requestAnimationFrame(paso); else { est.anim = null; ok(); } };
     paso();
   });
@@ -114,7 +117,7 @@ function Reproductor(canvas) {
     for (let k = 0; k < guion.length; k++) {
       if (mi !== gen || !vivo) return false;
       const s = guion[k]; if (alPaso) alPaso(k, guion.length);
-      if (s.t === 'pos') { est.pos = new M.Pos(s.fen); est.girar = !!s.girar; est.flechas = []; est.marcas = {}; est.cartel = null; if (s.titulo != null) est.titulo = s.titulo; est.etiqueta = s.etiqueta || ''; }
+      if (s.t === 'pos') { est.pos = new M.Pos(s.fen); est.girar = !!s.girar; est.flechas = []; est.marcas = {}; est.cartel = null; est.sub = ''; est.ultima = null; if (s.titulo != null) est.titulo = s.titulo; est.etiqueta = s.etiqueta || ''; }
       else if (s.t === 'cartel') { est.cartel = s; if (s.voz) await hablar(s.voz); else await dormir(s.ms || 2200); est.cartel = null; }
       else if (s.t === 'limpiar') { est.flechas = []; est.marcas = {}; }
       else if (s.t === 'jugar') {
@@ -181,7 +184,7 @@ function guionPartida(an, lado, nombre, opc) {
   const peores = P.elegir(an, lado, niv, rep).video;
   if (!peores.length) g.push({ t: 'cartel', grande: '¡Muy bien!', peque: 'No he encontrado errores importantes.', color: C.verde, voz: 'No he encontrado errores importantes. Muy bien jugado.' });
   peores.forEach((j, k) => g.push(...guionError(j, lado === 1, peores.length > 1 ? (k === 0 ? 'Primero' : k === 1 ? 'Segundo' : 'Tercero') : '')));
-  const top = Object.entries(mi.causas).sort((a, b) => b[1] - a[1])[0];
+  const top = Object.entries(mi.causas).sort((a, b) => (a[0] === 'posicion') - (b[0] === 'posicion') || b[1] - a[1])[0];
   if (top) {
     const veces = rep[top[0]] || 0, repite = veces >= 2 && nHist >= 2 ? ` Ojo: te ha pasado en ${veces} de tus últimas ${nHist} partidas. Es tu fallo más repetido, así que es lo primero que hay que arreglar.` : '';
     g.push({ t: 'cartel', grande: veces >= 2 ? 'Se repite' : 'Para la próxima', peque: P.CONSEJO[top[0]], color: C.ambar, voz: `Lo que más te ha costado en esta partida: ${P.CAUSA_TXT[top[0]]}.${repite} ${P.CONSEJO[top[0]]}` });

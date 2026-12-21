@@ -100,8 +100,16 @@ textarea{width:100%; min-height:130px; font:13px/1.4 var(--mono)}
       </label>
     </div>
     <p class="nota" id="msg">Solo hace falta su nombre de usuario: las partidas de chess.com y Lichess son públicas. No se guarda ninguna contraseña.</p>
-    <div class="fila oculto" id="fLote" style="margin-top:10px"><button class="btn sec" id="bLote">Analizar las últimas 10 y ver mis fallos</button></div>
+    <div class="fila oculto" id="fLote" style="margin-top:10px">
+      <select id="ritmo" aria-label="Ritmo"><option value="">Todos los ritmos</option><option value="rapid">Rápidas</option><option value="blitz">Blitz</option><option value="bullet">Bala</option><option value="daily">Diarias</option></select>
+      <button class="btn sec" id="bLote">Analizar las últimas 10 y ver mis fallos</button></div>
     <div class="lista" id="lista"></div>
+  </section>
+
+  <section class="card oculto" id="stats">
+    <h2>Su chess.com</h2>
+    <div class="cifras" id="sCifras"></div>
+    <p class="nota" id="sNota"></p>
   </section>
 
   <section class="card oculto" id="anal">
@@ -179,20 +187,25 @@ document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => elegi
 elegirFuente(fuente);
 const msg = t => { $('#msg').textContent = t; };
 
-let partidas = [], yo = '';
+let todasP = [], partidas = [], yo = '';
+const filtrar = () => { const r = $('#ritmo').value; partidas = r ? todasP.filter(g => g.meta && g.meta.ritmo === r) : todasP.slice(); pintarLista(); if (!partidas.length) msg('No hay partidas de ese ritmo entre las últimas.'); };
+$('#ritmo').value = lee('arana.profesor.ritmo', ''); $('#ritmo').onchange = () => { pon('arana.profesor.ritmo', $('#ritmo').value); filtrar(); };
 $('#bTraer').onclick = async () => {
   const u = $('#usuario').value.trim(); if (!u) return msg('Escriba su nombre de usuario.');
   const us = lee(K.usuario, {}); us[fuente] = u; pon(K.usuario, us); yo = u;
   msg('Buscando sus partidas…'); $('#lista').innerHTML = '';
   try {
-    const gs = fuente === 'lichess' ? await P.partidasLichess(u, 20) : await P.partidasChessCom(u, 20);
-    partidas = gs.map(g => Object.assign(P.leerPartida(g.pgn), { meta: g })).filter(g => !g.error);
-    if (!partidas.length) return msg('No he encontrado partidas recientes de ' + u + '.');
-    msg(`He encontrado ${partidas.length} partidas. Toque una para analizarla.`); pintarLista(); $('#fLote').classList.remove('oculto');
+    const gs = fuente === 'lichess' ? await P.partidasLichess(u, 40) : await P.partidasChessCom(u, 60);
+    todasP = gs.map(g => Object.assign(P.leerPartida(g.pgn), { meta: g })).filter(g => !g.error);
+    if (!todasP.length) return msg('No he encontrado partidas recientes de ' + u + '.');
+    $('#ritmo').classList.toggle('oculto', fuente !== 'chesscom');
+    if (fuente !== 'chesscom') $('#ritmo').value = '';
+    if (fuente === 'chesscom') P.estadisticasChessCom(u).then(pintarStats).catch(() => {});
+    msg(`He encontrado ${todasP.length} partidas. Toque una para analizarla.`); $('#fLote').classList.remove('oculto'); filtrar();
   } catch (e) { msg((e && e.message) || 'No he podido traer las partidas. ¿Hay conexión?'); }
 };
 $('#bPgn').onclick = () => {
-  const gs = P.leerPGN($('#pgn').value); yo = $('#yoPgn').value.trim();
+  const gs = P.leerPGN($('#pgn').value); yo = $('#yoPgn').value.trim(); $('#fLote').classList.add('oculto');
   const malas = gs.filter(g => g.error); partidas = gs.filter(g => !g.error);
   if (!partidas.length) return msg(malas.length ? malas[0].error : 'No encuentro ninguna partida en el texto.');
   msg(partidas.length === 1 ? 'Partida leída.' + (malas.length ? ` (${malas.length} no se pudieron leer)` : '') : `He leído ${partidas.length} partidas.`);
@@ -204,13 +217,24 @@ function resultadoPara(g, lado) {
   const gane = (r === '1-0' && lado === 0) || (r === '0-1' && lado === 1); return gane ? ['Gané', 'gana'] : ['Perdí', 'pierde'];
 }
 function pintarLista() {
-  $('#lista').innerHTML = partidas.map((g, k) => {
+  $('#lista').innerHTML = partidas.slice(0, 25).map((g, k) => {
     const t = g.tags, lado = P.ladoDe(t, yo), [rt, rc] = resultadoPara(g, lado), rival = lado === 0 ? t.Black : lado === 1 ? t.White : `${t.White || '?'} – ${t.Black || '?'}`;
     const fecha = (t.UTCDate || t.Date || '').replace(/\./g, '-'), ritmo = (g.meta && g.meta.ritmo) || t.TimeControl || '';
     return `<button class="partida" data-k="${k}"><span class="res ${rc}">${esc(rt)}</span><span class="q"><b>${lado >= 0 ? 'contra ' : ''}${esc(rival)}${lado >= 0 ? ` (${lado ? 'negras' : 'blancas'})` : ''}</b><small>${esc(fecha)} · ${esc(ritmo)} · ${Math.ceil(g.ucis.length / 2)} jugadas${lado >= 0 && P.eloDe(t, lado) ? ' · su Elo ' + P.eloDe(t, lado) : ''}${t.Opening ? ' · ' + esc(t.Opening) : ''}</small></span><span aria-hidden="true">›</span></button>`;
   }).join('');
   $('#lista').querySelectorAll('.partida').forEach(b => { b.onclick = () => analizarPartida(partidas[+b.dataset.k]); });
 }
+
+function pintarStats(st) {
+  pon('arana.profesor.stats', st);
+  const ks = Object.keys(P.RITMOS).filter(k => st.ritmos[k]); if (!ks.length) return;
+  $('#stats').classList.remove('oculto');
+  $('#sCifras').innerHTML = ks.map(k => { const x = st.ritmos[k]; return `<div><b>${x.elo}</b><small>${P.RITMOS[k]}<br>${x.pct}% de puntos</small></div>`; }).join('');
+  const alto = ks.reduce((a, k) => st.ritmos[k].elo > st.ritmos[a].elo ? k : a, ks[0]), bajo = ks.reduce((a, k) => st.ritmos[k].elo < st.ritmos[a].elo ? k : a, ks[0]);
+  $('#sNota').textContent = (alto !== bajo && st.ritmos[alto].elo - st.ritmos[bajo].elo >= 150 ? `Juega mucho mejor en ${P.RITMOS[alto].toLowerCase()} (${st.ritmos[alto].elo}) que en ${P.RITMOS[bajo].toLowerCase()} (${st.ritmos[bajo].elo}): con prisa se le escapan más cosas. ` : '') +
+    'Cada partida se mide con el Elo de su ritmo.' + (st.problemas ? ` Problemas: ${st.problemas}.` : '');
+}
+{ const st = lee('arana.profesor.stats', null); if (st) pintarStats(st); }
 
 /* ───── Stockfish en su hilo ───── */
 let sf = null;
@@ -244,23 +268,25 @@ async function analizarPartida(g) {
     } });
     if (mia !== analizando) return;
     if (lado < 0) lado = 0;   // sin saber quién era: se enseñan los errores de las blancas y de las negras
-    const elo = P.eloDe(g.tags, lado), ambos = P.ladoDe(g.tags, yo) < 0;
-    actual = { an, lado, ambos, elo, niv: ambos ? { ...P.NIVELES[2], video: 4 } : P.nivel(elo), hist: lee(K.hist, []) };
+    const eloP = P.eloDe(g.tags, lado), ambos = P.ladoDe(g.tags, yo) < 0, st = lee('arana.profesor.stats', null);
+    // su nivel de verdad es el de las partidas lentas (rápidas): en bala y blitz pierde por el reloj, no por no saber
+    const real = st && st.ritmos && st.ritmos.rapid ? st.ritmos.rapid.elo : null, elo = Math.max(eloP || 0, real || 0) || null;
+    actual = { an, lado, ambos, elo, eloP, niv: ambos ? { ...P.NIVELES[2], video: 4 } : P.nivel(elo), hist: lee(K.hist, []) };
     guardarHistorial(an, lado, actual.ambos);
     pintarAnalisis();
   } catch (e) { $('#aTxt').textContent = (e && e.message) || 'No he podido analizar la partida.'; }
 }
 function pintarAnalisis() {
-  const { an, lado, ambos, niv, elo } = actual, r = an.resumen[lado];
+  const { an, lado, ambos, niv, elo, eloP } = actual, r = an.resumen[lado];
   const otras = actual.hist.filter(e => e.id !== idDe(an)), rep = P.repetidos(otras);
   $('#aProg').classList.add('oculto'); $('#aRes').classList.remove('oculto');
   $('#cifras').innerHTML = [[r.precision + '%', 'precisión'], [r.grave, 'graves ??'], [r.error, 'errores ?'], [r.imprecision, 'imprecisiones ?!']]
     .map(([b, s]) => `<div><b>${b}</b><small>${s}</small></div>`).join('');
   curva(an, lado);
-  const top = Object.entries(r.causas).sort((a, b) => b[1] - a[1])[0];
+  const top = Object.entries(r.causas).sort((a, b) => (a[0] === 'posicion') - (b[0] === 'posicion') || b[1] - a[1])[0];
   const veces = top ? rep[top[0]] || 0 : 0;
   $('#leccionTxt').textContent = ambos ? 'No sé con qué color jugaba usted: enseño los errores de los dos bandos.' :
-    (elo ? `Elo ${elo}: nivel ${niv.nombre}. ${niv.tipos.includes('imprecision') ? '' : 'A su nivel enseño solo los errores graves y los errores; las imprecisiones, más adelante. '}` : '') +
+    (elo ? `${eloP && eloP !== elo ? `Elo de esta partida ${eloP}; su nivel real (rápidas) ${elo}` : `Elo ${elo}`}: nivel ${niv.nombre}. ${niv.tipos.includes('imprecision') ? '' : 'A su nivel enseño solo los errores graves y los errores; las imprecisiones, más adelante. '}` : '') +
     (top ? `La lección de esta partida: ${P.CAUSA_TXT[top[0]]}.${veces >= 2 ? ` Se repite: ya le pasó en ${veces} de sus otras ${otras.length} partidas analizadas.` : ''} ${P.CONSEJO[top[0]]}` : 'No he encontrado errores importantes. Muy bien jugado.');
   const mias = an.jugadas.filter(j => j.texto && (ambos || (j.lado === lado && niv.tipos.includes(j.tipo))));
   $('#errores').classList.toggle('oculto', !mias.length);
@@ -298,12 +324,21 @@ function curva(an, lado) {
 }
 
 /* ───── Historial: qué le cuesta más, partida tras partida ───── */
+function ritmoDeTags(t) {   // si no viene de chess.com: por el control de tiempo del PGN (segundos + incremento × 40)
+  const m = /^(\d+)(?:\+(\d+))?$/.exec(t.TimeControl || ''); if (!m) return '';
+  const s = +m[1] + 40 * +(m[2] || 0); return s < 180 ? 'bullet' : s < 600 ? 'blitz' : s < 3600 ? 'rapid' : 'daily';
+}
+function finDe(t, lado) {   // cómo acabó para él: «tiempo» (perdió por el reloj), «abandono», «mate», «rendición»…
+  const r = t.Result, perdi = (r === '1-0' && lado === 1) || (r === '0-1' && lado === 0), tm = String(t.Termination || '').toLowerCase();
+  if (!perdi) return r === '1/2-1/2' ? 'tablas' : 'gana';
+  return /time|tiempo/.test(tm) ? 'tiempo' : /abandon/.test(tm) ? 'abandono' : /checkmate|mate/.test(tm) ? 'mate' : /resign|rendi/.test(tm) ? 'rendicion' : 'pierde';
+}
 function idDe(an) { const t = an.partida.tags; return (t.Link || t.Site || '') + (t.UTCDate || t.Date || '') + (t.UTCTime || '') + an.partida.ucis.slice(0, 24).join(''); }
 function guardarHistorial(an, lado, ambos) {
   if (ambos) return;
   const h = lee(K.hist, []), t = an.partida.tags, id = idDe(an);
   const r = an.resumen[lado], ya = h.findIndex(x => x.id === id);
-  const e = { id, fecha: Date.now(), rival: lado ? t.White : t.Black, elo: P.eloDe(t, lado), precision: r.precision, grave: r.grave, error: r.error, imprecision: r.imprecision, causas: r.causas };
+  const e = { id, fecha: Date.now(), rival: lado ? t.White : t.Black, elo: P.eloDe(t, lado), ritmo: (an.partida.meta && an.partida.meta.ritmo) || ritmoDeTags(t), fin: finDe(t, lado), precision: r.precision, conPrisa: r.conPrisa || 0, grave: r.grave, error: r.error, imprecision: r.imprecision, causas: r.causas };
   if (ya >= 0) h[ya] = e; else h.unshift(e);
   pon(K.hist, h.slice(0, 60)); pintarHistorial();
 }
@@ -312,10 +347,15 @@ function pintarHistorial() {
   const tot = {}; for (const e of h) for (const k in e.causas) tot[k] = (tot[k] || 0) + e.causas[k];
   const orden = Object.entries(tot).filter(([k]) => k !== 'posicion').sort((a, b) => b[1] - a[1]).slice(0, 3);
   const media = Math.round(h.reduce((a, e) => a + e.precision, 0) / h.length), rep = P.repetidos(h);
-  const elo = (h.find(e => e.elo) || {}).elo, niv = elo ? P.nivel(elo) : null;
-  $('#hLista').innerHTML = `<p class="nota" style="margin-top:0">${h.length} ${h.length === 1 ? 'partida analizada' : 'partidas analizadas'} · precisión media ${media}%${elo ? ` · su Elo ${elo} (nivel ${niv.nombre})` : ''}</p>` +
+  const st = lee('arana.profesor.stats', null), elo = (st && st.ritmos && st.ritmos.rapid && st.ritmos.rapid.elo) || (h.find(e => e.elo) || {}).elo, niv = elo ? P.nivel(elo) : null;
+  $('#hLista').innerHTML = `<p class="nota" style="margin-top:0">${h.length} ${h.length === 1 ? 'partida analizada' : 'partidas analizadas'} · precisión media ${media}%${elo ? ` · su nivel: Elo ${elo} (${niv.nombre})` : ''}</p>` +
     (orden.length ? '<ol style="margin:6px 0 0;padding-left:22px;line-height:1.5">' + orden.map(([k, n]) => `<li><b>${esc(P.CAUSA_TXT[k])}</b>: ${n} ${n === 1 ? 'vez' : 'veces'}, en ${rep[k]} de ${h.length} partidas. ${esc(P.CONSEJO[k])}</li>`).join('') + '</ol>' : '') +
-    (niv ? `<p class="nota">Para su nivel, lo que más le va a hacer ganar: ${esc(niv.foco)}</p>` : '');
+    (niv ? `<p class="nota">Para su nivel, lo que más le va a hacer ganar: ${esc(niv.foco)}</p>` : '') + tablaRitmos(h);
+}
+function tablaRitmos(h) {
+  const pr = P.porRitmo(h), ks = Object.keys(pr).filter(k => P.RITMOS[k]); if (!ks.length) return '';
+  return '<p class="nota" style="margin-top:12px"><b style="color:var(--ink)">Según el ritmo</b> (no es lo mismo fallar con un minuto que con diez):</p><ul style="margin:6px 0 0;padding-left:22px;line-height:1.5">' +
+    ks.map(k => { const x = pr[k], top = x.orden[0]; return `<li><b>${P.RITMOS[k]}</b>: ${x.n} ${x.n === 1 ? 'partida' : 'partidas'}, precisión ${x.precision}%, ${x.gravesPorPartida} errores graves por partida${x.graves + x.errores ? `; ${Math.round(100 * x.conPrisa / (x.graves + x.errores))}% de sus errores, con prisa (con menos de 10 s en el reloj, o en menos de 2 s en partidas de 5 min o más)` : ''}${x.tiempo ? `, ${x.tiempo} perdidas por tiempo` : ''}${x.abandono ? `, ${x.abandono} abandonadas` : ''}${top ? `. Lo que más falla: ${esc(P.CAUSA_TXT[top[0]])}` : ''}.</li>`; }).join('') + '</ul>';
 }
 pintarHistorial();
 
