@@ -1,5 +1,32 @@
 [
  {
+  "v": "0.61.0",
+  "fecha": "2026-12-21",
+  "mejoras": [
+   {
+    "id": "0.61.0-1",
+    "tipo": "funcionalidad",
+    "titulo": "Profesor de ajedrez con sus partidas de chess.com",
+    "detalle": "«Profesor de ajedrez», «revisa mis partidas» o Ajustes → Ajedrez: mi profesor. Trae sus últimas partidas de chess.com (usuario JRJ3333, sin contraseña; también Lichess o PGN pegado), las pasa por Stockfish y marca errores graves (??), errores (?) e imprecisiones (?!), cada uno explicado en español sencillo con la mejor jugada y un consejo.",
+    "probar": "Diga «revisa mis partidas», pulse «Traer partidas» y toque la última: debe salir su precisión y sus errores explicados."
+   },
+   {
+    "id": "0.61.0-2",
+    "tipo": "grafica",
+    "titulo": "Vídeos de sus errores",
+    "detalle": "Cada error y cada partida tienen su vídeo: el tablero se mueve solo, flecha roja para su jugada, el castigo del rival y flecha verde para la buena, con mi voz y subtítulos. Se puede guardar el vídeo (con subtítulos; la voz del sistema no se graba).",
+    "probar": "En una partida analizada pulse «▶ Ver el vídeo de la partida»: debe verse y oírse la lección."
+   },
+   {
+    "id": "0.61.0-3",
+    "tipo": "funcionalidad",
+    "titulo": "Adaptado a su Elo y a sus fallos de siempre",
+    "detalle": "El Elo de la partida decide el nivel: por debajo de 1000 solo enseño errores graves y errores; desde 1000, también imprecisiones. «Analizar las últimas 10» guarda qué tipo de fallo comete (piezas sin defensa, mates que no ve…) y el vídeo empieza por el que más se le repite.",
+    "probar": "Pulse «Analizar las últimas 10 y ver mis fallos»: abajo debe salir «Lo que más le cuesta» con cuántas veces le pasa."
+   }
+  ]
+ },
+ {
   "v": "0.60.0",
   "fecha": "2026-11-10",
   "mejoras": [

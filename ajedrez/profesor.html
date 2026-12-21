@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090a14">
+<title>Profesor de ajedrez</title>
+<style>
+/* El profesor de ajedrez de la araña (0.61.0). Mismo estilo que la sala: rejilla, puntos y líneas. */
+:root{
+  --home:#090a14; --pink:#ff4fa3; --green:#3dff99; --cyan:#5ee8ff; --amber:#ffb340; --red:#ff4f6d; --yellow:#ffe066;
+  --ink:#fff; --muted:rgba(235,235,245,.6); --dim:rgba(235,235,245,.35); --line:rgba(94,232,255,.22); --card:rgba(10,13,23,.9);
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sys:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0; min-height:100%; background:var(--home); color:var(--ink); font-family:var(--sys); font-size:16px; -webkit-tap-highlight-color:transparent}
+body{background:
+  repeating-linear-gradient(0deg,rgba(94,232,255,.05) 0 1px,transparent 1px 28px),
+  repeating-linear-gradient(90deg,rgba(94,232,255,.05) 0 1px,transparent 1px 28px),
+  radial-gradient(420px circle at 15% 5%,#33205e,transparent),
+  radial-gradient(420px circle at 95% 95%,#0e4152,transparent),var(--home); background-attachment:fixed}
+button,input,select,textarea{font:inherit; color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+header{position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:8px; padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px; background:rgba(9,10,20,.92); border-bottom:1px solid var(--line)}
+header h1{flex:1; margin:0; font:600 16px/1.2 var(--mono); letter-spacing:.02em}
+.ib{border:1px solid var(--line); background:none; border-radius:10px; min-width:40px; height:40px; padding:0 10px; font:500 15px var(--mono)}
+main{max-width:720px; margin:0 auto; padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 40px)}
+.card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin:0 0 12px}
+.card h2{margin:0 0 10px; font:600 14px/1.3 var(--mono); color:var(--cyan); letter-spacing:.03em; text-transform:uppercase}
+.tabs{display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap}
+.tabs button{border:1px solid var(--line); background:none; border-radius:999px; padding:6px 12px; font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--cyan); color:var(--home); border-color:var(--cyan)}
+.fila{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+input[type=text],select,textarea{background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-height:44px}
+input[type=text]{flex:1; min-width:160px}
+textarea{width:100%; min-height:130px; font:13px/1.4 var(--mono)}
+.btn{border:0; border-radius:10px; min-height:44px; padding:0 16px; background:var(--cyan); color:var(--home); font-weight:600}
+.btn.sec{background:none; color:var(--ink); border:1px solid var(--line)}
+.btn.vid{background:var(--pink); color:#fff}
+.nota{color:var(--muted); font-size:13.5px; line-height:1.45; margin:8px 0 0}
+.lista{display:flex; flex-direction:column; gap:6px; margin-top:10px}
+.partida{display:flex; align-items:center; gap:10px; text-align:left; border:1px solid var(--line); background:rgba(255,255,255,.03); border-radius:12px; padding:10px 12px; min-height:52px}
+.partida .res{font:700 14px var(--mono); width:46px; text-align:center; border-radius:8px; padding:4px 0}
+.gana{background:rgba(61,255,153,.18); color:var(--green)} .pierde{background:rgba(255,79,109,.18); color:var(--red)} .tablas{background:rgba(255,255,255,.1)}
+.partida .q{flex:1; min-width:0}
+.partida .q b{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.partida .q small{color:var(--muted)}
+.barra{height:8px; background:rgba(255,255,255,.08); border-radius:4px; overflow:hidden; margin:10px 0 4px}
+.barra i{display:block; height:100%; width:0; background:var(--cyan); transition:width .2s}
+.cifras{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; text-align:center}
+.cifras div{border:1px solid var(--line); border-radius:12px; padding:10px 4px}
+.cifras b{display:block; font:700 24px var(--mono)}
+.cifras small{color:var(--muted); font-size:12px}
+.error{display:grid; grid-template-columns:132px 1fr; gap:12px; border-top:1px solid var(--line); padding:12px 0}
+.error:first-of-type{border-top:0}
+.error canvas{width:132px; height:132px; border-radius:6px}
+.error .tit{font-weight:700; margin-bottom:4px}
+.error p{margin:4px 0; line-height:1.45; font-size:15px}
+.error .consejo{color:var(--green); font-size:14px}
+.marca{display:inline-block; font:700 12px var(--mono); padding:2px 7px; border-radius:6px; color:var(--home); margin-right:6px; vertical-align:2px}
+.jugadas{font:14px/1.9 var(--mono); word-spacing:2px}
+.jugadas span{padding:2px 4px; border-radius:5px; white-space:nowrap}
+.curva{width:100%; height:90px; display:block}
+#video{position:fixed; inset:0; z-index:20; background:rgba(9,10,20,.97); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 10px)}
+#video[hidden]{display:none}
+#video canvas{max-width:100%; max-height:calc(100dvh - 120px); aspect-ratio:720/1000; border-radius:12px; border:1px solid var(--line)}
+#video .fila{justify-content:center}
+.oculto{display:none!important}
+@media (prefers-reduced-motion:reduce){.barra i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <button class="ib" id="salir" aria-label="Volver">←</button>
+  <h1>Profesor de ajedrez</h1>
+</header>
+<main>
+  <section class="card" id="traer">
+    <h2>Tus partidas</h2>
+    <div class="tabs" role="group" aria-label="De dónde">
+      <button data-f="chesscom" aria-pressed="true">chess.com</button>
+      <button data-f="lichess" aria-pressed="false">Lichess</button>
+      <button data-f="pgn" aria-pressed="false">Pegar PGN</button>
+    </div>
+    <div id="fUsuario" class="fila">
+      <input type="text" id="usuario" autocomplete="username" autocapitalize="off" spellcheck="false" aria-label="Nombre de usuario">
+      <button class="btn" id="bTraer">Traer partidas</button>
+    </div>
+    <div id="fPgn" class="oculto">
+      <textarea id="pgn" placeholder="Pegue aquí el PGN de una o varias partidas" spellcheck="false"></textarea>
+      <div class="fila" style="margin-top:8px"><input type="text" id="yoPgn" placeholder="Su nombre en la partida (opcional)" autocapitalize="off" spellcheck="false"><button class="btn" id="bPgn">Leer</button></div>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <label class="nota" style="margin:0">Análisis
+        <select id="prof" aria-label="Profundidad del análisis">
+          <option value="10">Rápido</option><option value="13" selected>Normal</option><option value="16">Fino (más lento)</option>
+        </select>
+      </label>
+    </div>
+    <p class="nota" id="msg">Solo hace falta su nombre de usuario: las partidas de chess.com y Lichess son públicas. No se guarda ninguna contraseña.</p>
+    <div class="fila oculto" id="fLote" style="margin-top:10px"><button class="btn sec" id="bLote">Analizar las últimas 10 y ver mis fallos</button></div>
+    <div class="lista" id="lista"></div>
+  </section>
+
+  <section class="card oculto" id="anal">
+    <h2 id="aTit">Análisis</h2>
+    <div id="aProg"><div class="barra"><i id="aBarra"></i></div><p class="nota" id="aTxt">Preparando Stockfish…</p></div>
+    <div id="aRes" class="oculto">
+      <div class="cifras" id="cifras"></div>
+      <canvas class="curva" id="curva" width="680" height="90" aria-label="Cómo fue la partida"></canvas>
+      <p class="nota" id="leccionTxt"></p>
+      <div class="fila" style="margin-top:10px"><button class="btn vid" id="bVideo">▶ Ver el vídeo de la partida</button></div>
+    </div>
+  </section>
+
+  <section class="card oculto" id="errores">
+    <h2>Tus errores, uno a uno</h2>
+    <div id="eLista"></div>
+  </section>
+
+  <section class="card oculto" id="todas">
+    <h2>La partida</h2>
+    <div class="jugadas" id="jugadas"></div>
+  </section>
+
+  <section class="card oculto" id="hist">
+    <h2>Lo que más le cuesta</h2>
+    <div id="hLista"></div>
+  </section>
+</main>
+
+<div id="video" hidden role="dialog" aria-label="Vídeo de la lección">
+  <canvas id="vCanvas" width="720" height="1000"></canvas>
+  <div class="fila">
+    <button class="btn sec" id="vVoz" aria-pressed="true">🔊 Voz</button>
+    <button class="btn sec" id="vOtra">↺ Otra vez</button>
+    <button class="btn sec" id="vGrabar">⬇ Guardar vídeo</button>
+    <button class="btn" id="vCerrar">Cerrar</button>
+  </div>
+  <p class="nota" id="vNota" style="text-align:center"></p>
+</div>
+
+<script src="piezas.js"></script>
+<script src="motor.js"></script>
+<script src="profesor.js"></script>
+<script src="leccion.js"></script>
+<script>
+'use strict';
+const M = self.AjedrezMotor, P = self.Profesor, L = self.Leccion, $ = s => document.querySelector(s);
+const Q = new URLSearchParams(location.search), PLAT = Q.get('plat') || '';
+const IOS_APP = () => window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.arana;
+const K = { usuario: 'arana.profesor.usuario', fuente: 'arana.profesor.fuente', hist: 'arana.profesor.historial', prof: 'arana.profesor.prof' };
+const lee = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const pon = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/* ───── Salir: a la araña (iframe), a la app de iPhone o atrás ───── */
+$('#salir').onclick = () => {
+  const ios = IOS_APP(); if (ios) { ios.postMessage({ tipo: 'salir' }); return; }
+  if (parent !== self) { parent.postMessage({ arana: 'ajedrez-salir' }, '*'); return; }
+  if (history.length > 1) history.back(); else location.href = '../';
+};
+
+/* ───── De dónde vienen las partidas ───── */
+let fuente = lee(K.fuente, 'chesscom');
+$('#usuario').value = (lee(K.usuario, {})[fuente]) || (fuente === 'chesscom' ? 'JRJ3333' : '');
+$('#prof').value = String(lee(K.prof, 13));
+$('#prof').onchange = () => pon(K.prof, +$('#prof').value);
+function elegirFuente(f) {
+  fuente = f; pon(K.fuente, f);
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === f));
+  $('#fUsuario').classList.toggle('oculto', f === 'pgn'); $('#fPgn').classList.toggle('oculto', f !== 'pgn');
+  const us = lee(K.usuario, {}); $('#usuario').value = us[f] || (f === 'chesscom' ? 'JRJ3333' : '');
+  $('#usuario').placeholder = f === 'lichess' ? 'Usuario de Lichess' : 'Usuario de chess.com';
+}
+document.querySelectorAll('.tabs button').forEach(b => { b.onclick = () => elegirFuente(b.dataset.f); });
+elegirFuente(fuente);
+const msg = t => { $('#msg').textContent = t; };
+
+let partidas = [], yo = '';
+$('#bTraer').onclick = async () => {
+  const u = $('#usuario').value.trim(); if (!u) return msg('Escriba su nombre de usuario.');
+  const us = lee(K.usuario, {}); us[fuente] = u; pon(K.usuario, us); yo = u;
+  msg('Buscando sus partidas…'); $('#lista').innerHTML = '';
+  try {
+    const gs = fuente === 'lichess' ? await P.partidasLichess(u, 20) : await P.partidasChessCom(u, 20);
+    partidas = gs.map(g => Object.assign(P.leerPartida(g.pgn), { meta: g })).filter(g => !g.error);
+    if (!partidas.length) return msg('No he encontrado partidas recientes de ' + u + '.');
+    msg(`He encontrado ${partidas.length} partidas. Toque una para analizarla.`); pintarLista(); $('#fLote').classList.remove('oculto');
+  } catch (e) { msg((e && e.message) || 'No he podido traer las partidas. ¿Hay conexión?'); }
+};
+$('#bPgn').onclick = () => {
+  const gs = P.leerPGN($('#pgn').value); yo = $('#yoPgn').value.trim();
+  const malas = gs.filter(g => g.error); partidas = gs.filter(g => !g.error);
+  if (!partidas.length) return msg(malas.length ? malas[0].error : 'No encuentro ninguna partida en el texto.');
+  msg(partidas.length === 1 ? 'Partida leída.' + (malas.length ? ` (${malas.length} no se pudieron leer)` : '') : `He leído ${partidas.length} partidas.`);
+  if (partidas.length === 1) analizarPartida(partidas[0]); else pintarLista();
+};
+function resultadoPara(g, lado) {
+  const r = g.tags.Result; if (r === '1/2-1/2') return ['½', 'tablas'];
+  if (lado < 0 || !r || r === '*') return [r || '*', 'tablas'];
+  const gane = (r === '1-0' && lado === 0) || (r === '0-1' && lado === 1); return gane ? ['Gané', 'gana'] : ['Perdí', 'pierde'];
+}
+function pintarLista() {
+  $('#lista').innerHTML = partidas.map((g, k) => {
+    const t = g.tags, lado = P.ladoDe(t, yo), [rt, rc] = resultadoPara(g, lado), rival = lado === 0 ? t.Black : lado === 1 ? t.White : `${t.White || '?'} – ${t.Black || '?'}`;
+    const fecha = (t.UTCDate || t.Date || '').replace(/\./g, '-'), ritmo = (g.meta && g.meta.ritmo) || t.TimeControl || '';
+    return `<button class="partida" data-k="${k}"><span class="res ${rc}">${esc(rt)}</span><span class="q"><b>${lado >= 0 ? 'contra ' : ''}${esc(rival)}${lado >= 0 ? ` (${lado ? 'negras' : 'blancas'})` : ''}</b><small>${esc(fecha)} · ${esc(ritmo)} · ${Math.ceil(g.ucis.length / 2)} jugadas${lado >= 0 && P.eloDe(t, lado) ? ' · su Elo ' + P.eloDe(t, lado) : ''}${t.Opening ? ' · ' + esc(t.Opening) : ''}</small></span><span aria-hidden="true">›</span></button>`;
+  }).join('');
+  $('#lista').querySelectorAll('.partida').forEach(b => { b.onclick = () => analizarPartida(partidas[+b.dataset.k]); });
+}
+
+/* ───── Stockfish en su hilo ───── */
+let sf = null;
+function stockfish() {
+  if (sf) return sf;
+  const w = new Worker('stockfish/stockfish-19-lite-single.js'), u = P.crearUCI(s => w.postMessage(s));
+  w.onmessage = e => u.recibir(e.data);
+  sf = { u, listo: Promise.race([u.iniciar(), new Promise((_, no) => { w.onerror = () => no(new Error('Stockfish no carga en este aparato.')); setTimeout(() => no(new Error('Stockfish no contesta.')), 30000); })]) };
+  sf.listo.catch(() => { sf = null; });
+  return sf;
+}
+
+/* ───── Analizar ───── */
+let actual = null, analizando = 0;
+async function analizarPartida(g) {
+  const mia = ++analizando; let lado = P.ladoDe(g.tags, yo);
+  const t = g.tags, rival = lado === 0 ? t.Black : lado === 1 ? t.White : '';
+  $('#anal').classList.remove('oculto'); $('#aRes').classList.add('oculto'); $('#aProg').classList.remove('oculto');
+  ['#errores', '#todas'].forEach(s => $(s).classList.add('oculto'));
+  $('#aTit').textContent = lado >= 0 ? `Contra ${rival || '?'} · con ${lado ? 'negras' : 'blancas'}` : `${t.White || '?'} – ${t.Black || '?'}`;
+  $('#aBarra').style.width = '0'; $('#aTxt').textContent = 'Preparando Stockfish…';
+  $('#anal').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  try {
+    const s = stockfish(); await s.listo;
+    const t0 = Date.now();
+    const an = await P.analizar(g, s.u, { lado: lado >= 0 ? lado : 2, depth: +$('#prof').value, progreso: (k, n) => {
+      if (mia !== analizando) return;
+      $('#aBarra').style.width = (100 * k / n) + '%';
+      const resta = k > 3 ? Math.round((Date.now() - t0) / k * (n - k) / 1000) : null;
+      $('#aTxt').textContent = `Stockfish mira la posición ${k} de ${n}${resta != null ? ` · faltan unos ${resta} s` : ''}`;
+    } });
+    if (mia !== analizando) return;
+    if (lado < 0) lado = 0;   // sin saber quién era: se enseñan los errores de las blancas y de las negras
+    const elo = P.eloDe(g.tags, lado), ambos = P.ladoDe(g.tags, yo) < 0;
+    actual = { an, lado, ambos, elo, niv: ambos ? { ...P.NIVELES[2], video: 4 } : P.nivel(elo), hist: lee(K.hist, []) };
+    guardarHistorial(an, lado, actual.ambos);
+    pintarAnalisis();
+  } catch (e) { $('#aTxt').textContent = (e && e.message) || 'No he podido analizar la partida.'; }
+}
+function pintarAnalisis() {
+  const { an, lado, ambos, niv, elo } = actual, r = an.resumen[lado];
+  const otras = actual.hist.filter(e => e.id !== idDe(an)), rep = P.repetidos(otras);
+  $('#aProg').classList.add('oculto'); $('#aRes').classList.remove('oculto');
+  $('#cifras').innerHTML = [[r.precision + '%', 'precisión'], [r.grave, 'graves ??'], [r.error, 'errores ?'], [r.imprecision, 'imprecisiones ?!']]
+    .map(([b, s]) => `<div><b>${b}</b><small>${s}</small></div>`).join('');
+  curva(an, lado);
+  const top = Object.entries(r.causas).sort((a, b) => b[1] - a[1])[0];
+  const veces = top ? rep[top[0]] || 0 : 0;
+  $('#leccionTxt').textContent = ambos ? 'No sé con qué color jugaba usted: enseño los errores de los dos bandos.' :
+    (elo ? `Elo ${elo}: nivel ${niv.nombre}. ${niv.tipos.includes('imprecision') ? '' : 'A su nivel enseño solo los errores graves y los errores; las imprecisiones, más adelante. '}` : '') +
+    (top ? `La lección de esta partida: ${P.CAUSA_TXT[top[0]]}.${veces >= 2 ? ` Se repite: ya le pasó en ${veces} de sus otras ${otras.length} partidas analizadas.` : ''} ${P.CONSEJO[top[0]]}` : 'No he encontrado errores importantes. Muy bien jugado.');
+  const mias = an.jugadas.filter(j => j.texto && (ambos || (j.lado === lado && niv.tipos.includes(j.tipo))));
+  $('#errores').classList.toggle('oculto', !mias.length);
+  $('#eLista').innerHTML = mias.map(j => {
+    const T = P.TIPO[j.tipo];
+    return `<div class="error"><canvas width="264" height="264" data-i="${j.i}"></canvas><div>
+      <div class="tit"><span class="marca" style="background:${T.color}">${T.marca}</span>${j.num}${j.lado ? '…' : '.'} ${esc(P.sanES(j.san))} · ${T.txt}</div>
+      <p>${esc(j.texto)}</p><p class="consejo">${esc(j.consejo)}</p>
+      <button class="btn vid" data-v="${j.i}" style="min-height:38px;margin-top:4px">▶ Vídeo</button></div></div>`;
+  }).join('');
+  $('#eLista').querySelectorAll('canvas').forEach(c => {
+    const j = an.jugadas[+c.dataset.i], pos = new M.Pos(j.fen), m = M.parseUci(pos, j.uci), b = M.parseUci(pos, j.mejor), fl = [];
+    if (b && j.mejor !== j.uci) fl.push({ de: M.mFrom(b), a: M.mTo(b), color: '#3dff99' });
+    if (m) fl.push({ de: M.mFrom(m), a: M.mTo(m), color: '#ff4f6d' });
+    const dib = () => L.tablero(c.getContext('2d'), 0, 0, 264, { pos, girar: j.lado === 1, flechas: fl });
+    dib(); setTimeout(dib, 300);   // las piezas son imágenes: se repinta cuando han cargado
+  });
+  $('#eLista').querySelectorAll('[data-v]').forEach(b => { b.onclick = () => verVideo(L.guionError(an.jugadas[+b.dataset.v], (ambos ? an.jugadas[+b.dataset.v].lado : lado) === 1)); });
+  $('#todas').classList.remove('oculto');
+  let h = '';
+  an.jugadas.forEach(j => {
+    const T = j.tipo && (ambos || j.lado === lado) ? P.TIPO[j.tipo] : null;
+    h += (j.lado === 0 ? `<b>${j.num}.</b> ` : j.i === 0 ? `<b>${j.num}…</b> ` : '') + `<span${T ? ` style="background:${T.color};color:#090a14"` : ''}>${esc(P.sanES(j.san))}${T ? T.marca : ''}</span> `;
+  });
+  $('#jugadas').innerHTML = h;
+}
+function curva(an, lado) {
+  const c = $('#curva'), x = c.getContext('2d'), W = c.width, H = c.height, ev = an.ev, n = ev.length;
+  x.clearRect(0, 0, W, H);
+  const yv = v => { const p = P.pctPara(v, lado); return H - p / 100 * H; };
+  x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.moveTo(0, H);
+  ev.forEach((v, i) => x.lineTo(i / Math.max(1, n - 1) * W, yv(v))); x.lineTo(W, H); x.closePath(); x.fill();
+  x.strokeStyle = 'rgba(94,232,255,.5)'; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.stroke(); x.setLineDash([]);
+  for (const j of an.jugadas) if (j.tipo && j.lado === lado) { x.fillStyle = P.TIPO[j.tipo].color; x.beginPath(); x.arc((j.i + 1) / Math.max(1, n - 1) * W, yv(ev[j.i + 1]), 5, 0, 7); x.fill(); }
+}
+
+/* ───── Historial: qué le cuesta más, partida tras partida ───── */
+function idDe(an) { const t = an.partida.tags; return (t.Link || t.Site || '') + (t.UTCDate || t.Date || '') + (t.UTCTime || '') + an.partida.ucis.slice(0, 24).join(''); }
+function guardarHistorial(an, lado, ambos) {
+  if (ambos) return;
+  const h = lee(K.hist, []), t = an.partida.tags, id = idDe(an);
+  const r = an.resumen[lado], ya = h.findIndex(x => x.id === id);
+  const e = { id, fecha: Date.now(), rival: lado ? t.White : t.Black, elo: P.eloDe(t, lado), precision: r.precision, grave: r.grave, error: r.error, imprecision: r.imprecision, causas: r.causas };
+  if (ya >= 0) h[ya] = e; else h.unshift(e);
+  pon(K.hist, h.slice(0, 60)); pintarHistorial();
+}
+function pintarHistorial() {
+  const h = lee(K.hist, []); $('#hist').classList.toggle('oculto', !h.length); if (!h.length) return;
+  const tot = {}; for (const e of h) for (const k in e.causas) tot[k] = (tot[k] || 0) + e.causas[k];
+  const orden = Object.entries(tot).filter(([k]) => k !== 'posicion').sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const media = Math.round(h.reduce((a, e) => a + e.precision, 0) / h.length), rep = P.repetidos(h);
+  const elo = (h.find(e => e.elo) || {}).elo, niv = elo ? P.nivel(elo) : null;
+  $('#hLista').innerHTML = `<p class="nota" style="margin-top:0">${h.length} ${h.length === 1 ? 'partida analizada' : 'partidas analizadas'} · precisión media ${media}%${elo ? ` · su Elo ${elo} (nivel ${niv.nombre})` : ''}</p>` +
+    (orden.length ? '<ol style="margin:6px 0 0;padding-left:22px;line-height:1.5">' + orden.map(([k, n]) => `<li><b>${esc(P.CAUSA_TXT[k])}</b>: ${n} ${n === 1 ? 'vez' : 'veces'}, en ${rep[k]} de ${h.length} partidas. ${esc(P.CONSEJO[k])}</li>`).join('') + '</ol>' : '') +
+    (niv ? `<p class="nota">Para su nivel, lo que más le va a hacer ganar: ${esc(niv.foco)}</p>` : '');
+}
+pintarHistorial();
+
+/* ───── Analizar varias seguidas, para ver qué fallos se repiten ───── */
+$('#bLote').onclick = async () => {
+  const mia = ++analizando, n = Math.min(10, partidas.length), b = $('#bLote'); b.disabled = true;
+  try {
+    const s = stockfish(); await s.listo;
+    for (let k = 0; k < n && mia === analizando; k++) {
+      const g = partidas[k], lado = P.ladoDe(g.tags, yo); if (lado < 0) continue;
+      const an = await P.analizar(g, s.u, { lado, depth: 10, progreso: (a, z) => { if (mia === analizando) msg(`Partida ${k + 1} de ${n}: posición ${a} de ${z}…`); } });
+      guardarHistorial(an, lado, false);
+    }
+    if (mia === analizando) { msg('Listo. Abajo tiene lo que más se le repite.'); $('#hist').scrollIntoView({ behavior: 'smooth' }); }
+  } catch (e) { msg((e && e.message) || 'No he podido analizar las partidas.'); }
+  b.disabled = false;
+};
+
+/* ───── El vídeo ───── */
+let rep = null, guionActual = null, voz = true;
+function verVideo(g) {
+  guionActual = g; $('#video').hidden = false; $('#vNota').textContent = '';
+  if (!rep) rep = new L.Reproductor($('#vCanvas'));
+  rep.voz(voz); rep.reproducir(g);
+}
+$('#bVideo').onclick = () => {
+  if (!actual) return;
+  const otras = actual.hist.filter(e => e.id !== idDe(actual.an));
+  verVideo(L.guionPartida(actual.an, actual.lado, '', { nivel: actual.niv, elo: actual.elo, repetidos: P.repetidos(otras), nHist: otras.length }));
+};
+$('#vOtra').onclick = () => { if (guionActual) { rep.parar(); rep.reproducir(guionActual); } };
+$('#vVoz').onclick = () => { voz = !voz; $('#vVoz').setAttribute('aria-pressed', voz); $('#vVoz').textContent = voz ? '🔊 Voz' : '🔇 Sin voz'; if (rep) rep.voz(voz); };
+$('#vCerrar').onclick = () => { if (rep) rep.parar(); $('#video').hidden = true; };
+$('#vGrabar').onclick = async () => {
+  if (!guionActual || !rep) return;
+  rep.parar(); $('#vNota').textContent = 'Grabando el vídeo (los subtítulos quedan dentro; la voz no se graba)…';
+  const blob = await rep.grabar(guionActual);
+  if (!blob) { $('#vNota').textContent = 'Este aparato no deja grabar el vídeo.'; return; }
+  const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', nombre = `leccion-ajedrez.${ext}`;
+  try {
+    const f = new File([blob], nombre, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Lección de ajedrez' }); $('#vNota').textContent = 'Listo.'; return; }
+  } catch (e) {}
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+  $('#vNota').textContent = 'Vídeo guardado: ' + nombre;
+};
+window.__profesor = { analizarPartida, leerPGN: P.leerPGN, verVideo, estado: () => actual };
+</script>
+</body>
+</html>

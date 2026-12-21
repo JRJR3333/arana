@@ -7,12 +7,13 @@ import UserNotifications
 /// La sala habla con la app por window.webkit.messageHandlers.arana: «salir», «hito» (crece la telaraña) y «guardar» (copia de las arañas).
 struct SalaAjedrez: View {
     var entrenar: Bool
+    var profesor = false   // 0.61.0: el profesor (ajedrez/profesor.html) en vez de la sala
     var cerrar: () -> Void
     var hito: (String) -> Void
     @State private var archivo: ArchivoCompartido?
 
     var body: some View {
-        SalaWeb(entrenar: entrenar, cerrar: cerrar, hito: hito, compartir: { archivo = ArchivoCompartido(url: $0) })
+        SalaWeb(entrenar: entrenar, profesor: profesor, cerrar: cerrar, hito: hito, compartir: { archivo = ArchivoCompartido(url: $0) })
             .ignoresSafeArea()
             .background(Color(red: 0.035, green: 0.04, blue: 0.08).ignoresSafeArea())
             // Entrenar necesita la pantalla encendida
@@ -29,16 +30,26 @@ struct SalaAjedrez: View {
         if n.hasPrefix("que es") || n.contains("historia") || n.contains("reglas de") { return nil }
         return n.contains("entren")
     }
+
+    /// 0.61.0: «profesor de ajedrez», «revisa mis partidas», «mis errores de ajedrez», «chess.com»… abren el profesor.
+    static func esProfesor(_ n: String) -> Bool {
+        let frases = ["profesor de ajedrez", "profe de ajedrez", "mis partidas", "mi ultima partida", "mis ultimas partidas", "clase de ajedrez", "clases de ajedrez",
+                      "leccion de ajedrez", "lecciones de ajedrez", "ensename ajedrez", "ensename a jugar al ajedrez", "chess com", "chess.com", "chesscom"]
+        if frases.contains(where: { n.contains($0) }) { return true }
+        return (n.contains("errores") || n.contains("fallos")) && n.contains("ajedrez")
+    }
 }
 
 struct ArchivoCompartido: Identifiable { let id = UUID(); let url: URL }
 
 struct SalaWeb: UIViewRepresentable {
     let entrenar: Bool
+    let profesor: Bool
     let cerrar: () -> Void
     let hito: (String) -> Void
     let compartir: (URL) -> Void
     static let direccion = "https://jrjr3333.github.io/arana/ajedrez/?plat=iphone&app=ios"
+    static let direccionProfesor = "https://jrjr3333.github.io/arana/ajedrez/profesor.html?plat=iphone&app=ios"
 
     func makeCoordinator() -> Coordinador { Coordinador(self) }
 
@@ -55,7 +66,7 @@ struct SalaWeb: UIViewRepresentable {
         w.scrollView.backgroundColor = w.backgroundColor
         w.scrollView.contentInsetAdjustmentBehavior = .never
         w.allowsBackForwardNavigationGestures = false
-        if let u = URL(string: Self.direccion + (entrenar ? "&entrenar=1" : "")) { w.load(URLRequest(url: u)) }
+        if let u = URL(string: profesor ? Self.direccionProfesor : Self.direccion + (entrenar ? "&entrenar=1" : "")) { w.load(URLRequest(url: u)) }
         return w
     }
 

@@ -28,7 +28,7 @@ targets:
         # 0.46.0: llamar y escribir a un contacto por su nombre
         NSContactsUsageDescription: La araña busca el número de la persona a la que usted le pide llamar o escribir.
         # 0.30.0: la sala de ajedrez. Con estos dominios iOS deja que guarde su copia (funciona sin internet) y que hable con Lichess
-        WKAppBoundDomains: [jrjr3333.github.io, lichess.org]
+        WKAppBoundDomains: [jrjr3333.github.io, lichess.org, api.chess.com]
         # 0.30.0: seguir entrenando con la pantalla bloqueada (audio silencioso de la sala)
         UIBackgroundModes: [audio]
     settings:
