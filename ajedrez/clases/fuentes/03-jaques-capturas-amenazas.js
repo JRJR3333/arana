@@ -1,35 +1,43 @@
-// Clase 3 (táctica): jaques, capturas y amenazas. Colores: g verde (bien), r roja (peligro), o naranja (idea).
+// Clase 3 (táctica), en 3D (0.64.0): jaques, capturas y amenazas. Cómo se escribe un guion: ../tres/hacer3d.js.
 // Todas las líneas comprobadas con el Stockfish del repo (profundidad 18, evaluación desde las blancas):
-// Italiana con 3...Cf6: 4.Axf7+ −4,5 · 4.Cxe5 −4,1 · 4.Cg5 0,0 · 3...Cd4: 4.Cxe5? −0,9, 5.Cxf7?? −6,5 y mate; 4.Cxd4 +1,0
-// Damiano 4.Dh5+ +4,3 · Moderna 5.Axf7+ +2,9 · Ópera 7.Db3 +2,8 y 8.Dxb7 +3,0; 16.Db8+ mate en 2 · Italiana 7.a3? Cd4 −0,8; 7.h3 +0,2.
-const V = 'g', R = 'r', N = 'o', E = [];
-const I = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'], F6 = I.concat(['Nf6']), D4 = I.concat(['Nd4']);
-const M = ['e4', 'g6', 'd4', 'Bg7', 'Nf3', 'd6', 'Bc4', 'Bg4'];
+// Damiano 4.Dh5+ +4,3 · Italiana 3...Cd4: 4.Cxe5? −0,9, 5.Cxf7?? −6,5 y mate; 4.Cxd4 +1,0
+// Ópera (Morphy, París 1858) 7.Db3 +2,8 y 8.Dxb7 +3,0; 16.Db8+ mate en 2.
+const D4 = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nd4'];
 const O = ['e4', 'e5', 'Nf3', 'd6', 'd4', 'Bg4', 'dxe5', 'Bxf3', 'Qxf3', 'dxe5', 'Bc4', 'Nf6'];
 const P = O.concat(['Qb3', 'Qe7', 'Nc3', 'c6', 'Bg5', 'b5', 'Nxb5', 'cxb5', 'Bxb5+', 'Nbd7', 'O-O-O', 'Rd8', 'Rxd7', 'Rxd7', 'Rd1', 'Qe6', 'Bxd7+', 'Nxd7']);
-const G = I.concat(['Bc5', 'd3', 'Nf6', 'O-O', 'd6', 'Nc3', 'Bg4']);
-E.push({ titulo: 'Clase 3 · Táctica', texto: 'Jaques, capturas y amenazas: las tres preguntas antes de cada jugada.', pre: F6, flechas: [['c4', 'f7', N], ['f3', 'e5', N]], marcas: ['f7', 'e5'],
-  voz: 'Hola, Juan. Hoy toca táctica. En los problemas llegas a mil novecientos, pero en la partida nadie te avisa de que hay una táctica. Para encontrarla, hazte siempre tres preguntas, en este orden: jaques, capturas y amenazas.' });
-E.push({ titulo: 'Las tres preguntas', texto: '1. Jaques: Axf7+.  2. Capturas: Axf7+ y Cxe5.  3. Amenazas: Cg5, que mira a f7.', pre: F6, flechas: [['c4', 'f7', R], ['f3', 'e5', R], ['f3', 'g5', V]], marcas: ['f7', 'e5', 'g5'],
-  voz: 'Practica con esta posición. Jaques hay uno: alfil come en f siete. El rey te come el alfil y no hay nada detrás. Capturas, otra más: caballo come en e cinco, pero está defendido. Amenazas: caballo a g cinco, que ataca f siete por segunda vez. Esa sí se puede jugar. Miras todo, y descartas lo malo.' });
-E.push({ titulo: '✓ Primero, los jaques', texto: '2...f6? 3.Cxe5! fxe5 4.Dh5+ g6 5.Dxe5+ y la dama ataca rey y torre a la vez.', pre: ['e4', 'e5', 'Nf3', 'f6'], an: ['Nxe5', 'fxe5', 'Qh5+', 'g6', 'Qxe5+'], flechas: [['e5', 'e8', V], ['e5', 'h8', V]], marcas: ['e8', 'h8'], tono: 'v',
-  voz: 'Empieza por los jaques, porque el rival tiene muy pocas respuestas. Aquí las negras defienden con peón f seis. Caballo come en e cinco, peón come, y dama a h cinco, jaque. Si tapa con el peón de g seis, dama come en e cinco, otra vez jaque, y atacas también la torre de h ocho. Ganas material con cualquier respuesta.' });
-E.push({ titulo: '✓ Jaque, jaque y captura', texto: '5.Axf7+ Rxf7 6.Cg5+ Re8 7.Dxg4: recuperas la pieza y su rey no puede enrocar.', pre: M, an: ['Bxf7+', 'Kxf7', 'Ng5+', 'Ke8', 'Qxg4'], flechas: [['g4', 'e6', V], ['g5', 'f7', N]], marcas: ['e8', 'g4'], tono: 'v',
-  voz: 'El mismo jaque de antes, alfil come en f siete, aquí sí funciona. ¿Por qué? Porque el alfil negro de g cuatro no está defendido. El rey come, caballo a g cinco, segundo jaque, y se abre el camino de tu dama. El rey se va y dama come en g cuatro. Has recuperado la pieza, y tu dama quiere entrar en e seis.' });
-E.push({ titulo: '✗ El error típico: comer sin mirar', texto: '4.Cxe5? Dg5! 5.Cxf7?? Dxg2 6.Tf1 Dxe4+ 7.Ae2 Cf3 mate.', pre: D4, an: ['Nxe5', 'Qg5', 'Nxf7', 'Qxg2', 'Rf1', 'Qxe4+', 'Be2', 'Nf3#'], flechas: [['f3', 'e1', R], ['e4', 'e2', R]], marcas: ['e1', 'e2'], tono: 'r',
-  voz: 'El error típico es ver una captura y jugarla sin mirar qué tiene el rival. Caballo a d cuatro parece un regalo. Comes en e cinco, y llega dama a g cinco, que ataca tu caballo y el peón de g dos. Comes otra vez, en f siete, y dama come en g dos. Torre f uno, dama come en e cuatro, jaque, alfil e dos, y caballo f tres, mate. Tu alfil no puede comer: está clavado.' });
-E.push({ titulo: '✓ Lo bueno: 4.Cxd4', texto: 'Cambias su única pieza activa y te enrocas. Ventaja de un peón, sin riesgo.', pre: D4, an: ['Nxd4', 'exd4', 'O-O'], flechas: [['c2', 'c3', V], ['c4', 'f7', N]], marcas: ['d4', 'g1'], tono: 'v',
-  voz: 'Había otra captura mejor. Caballo come en d cuatro, peón come en d cuatro, y enroque. Tu rey está seguro, y luego atacas su peón con c tres. Stockfish te da un peón de ventaja. La lección: mira todas las capturas, no solo la primera que ves.' });
-E.push({ titulo: '✓ Amenazas: mejor si son dos', texto: '7.Db3 amenaza f7 y b7. Con 7...De7 defiende f7, pero 8.Dxb7 gana un peón.', pre: O, an: ['Qb3', 'Qe7'], flechas: [['b3', 'b7', V], ['c4', 'f7', V]], marcas: ['b7', 'f7'], tono: 'v',
-  voz: 'Tercera pregunta: las amenazas. Esta es la famosa partida de la ópera, de Morfi. Sin jaques buenos, busca una amenaza. Dama a b tres. Ayuda al alfil contra f siete, y además ataca b siete. Son dos amenazas con una sola jugada, y el rival solo puede parar una. Si defiende f siete con la dama, comes en b siete.' });
-E.push({ titulo: '¿Qué juegas tú?', texto: 'Juegan blancas y tienes una pieza menos. Mira todos los jaques, hasta los más raros.', pre: P, flechas: [['b3', 'e6', N], ['d1', 'd7', N], ['g5', 'd8', V]], marcas: ['e8', 'd7'], pausa: 6,
-  voz: 'Tu turno, en la misma partida, más adelante. Tienes una pieza menos, pero el rey negro sigue en el centro. Puedes comer la dama o el caballo, pero hay algo mucho mejor. Mira todos los jaques. Para el vídeo y piensa.' });
-E.push({ titulo: '✓ 16.Db8+! Cxb8 17.Td8 mate', texto: 'La dama se entrega para apartar el caballo de d7 y abrir la columna.', pre: P, an: ['Qb8+', 'Nxb8', 'Rd8#'], flechas: [['d8', 'e8', V], ['g5', 'd8', V]], marcas: ['d8', 'e8'], tono: 'v',
-  voz: 'Dama a b ocho, jaque. Entregas la dama, y el caballo está obligado a comer. Y al irse de d siete, la columna queda abierta: torre a d ocho, mate. El alfil de g cinco protege la torre. No descartes un jaque sin calcular una jugada más.' });
-E.push({ titulo: 'Y ahora, desde su lado', texto: '¿Qué amenaza él? ...Cd4, con dos piezas contra f3. Pregunta ya al alfil con 7.h3.', pre: G, flechas: [['c6', 'd4', R], ['g4', 'f3', R], ['h2', 'h3', V]], marcas: ['f3', 'd4'],
-  voz: 'Las mismas tres preguntas sirven para defenderte. El rival acaba de poner el alfil en g cuatro. ¿Qué amenaza? Caballo a d cuatro, y entonces dos piezas atacan tu caballo de f tres y te rompen el enroque. Si juegas algo lento, como peón a tres, ya estás peor. Con peón h tres, le preguntas al alfil ahora, y si come, recuperas con la dama.' });
-E.push({ titulo: 'Rápidas y bala', texto: 'Rápidas: 10 segundos para las tres preguntas. Bala: solo sus jaques y tus piezas sin defender.', pre: G, an: ['h3'], flechas: [['h3', 'g4', V], ['c5', 'f2', R]], marcas: ['g4', 'f2'],
-  voz: 'Un consejo de reloj. En rápidas, gasta diez segundos en las tres preguntas cuando las piezas ya se tocan. En bala no da tiempo a todo: mira solo si te puede dar jaque y si tienes alguna pieza sin defender.' });
-E.push({ titulo: 'Resumen', texto: '1. Jaques, capturas, amenazas, en ese orden.  2. Mira todos, juega solo el bueno.  3. Repítelo con las del rival.', pre: P, flechas: [['b3', 'b8', V], ['d1', 'd8', V]], marcas: ['b8', 'd8', 'e8'],
-  voz: 'Resumen. Antes de mover, tres preguntas: qué jaques hay, qué capturas y qué amenazas. Míralas todas y juega solo la que funciona. Después, las mismas preguntas desde el lado del rival. Deberes: en tu próxima partida rápida, dilas en voz baja en cada jugada. Hasta mañana.', min: 5 });
-module.exports = { n: 3, tema: 'Táctica', titulo: 'Clase 3 · Táctica', nombre: 'Jaques, capturas y amenazas: las tres preguntas de cada jugada', yo: 0, rival: 'Rival (1480)', juan: 'JRJ3333 (1476)', escenas: E };
+module.exports = { formato: 3, n: 3, tema: 'Táctica', titulo: 'Clase 3 · Táctica', nombre: 'Jaques, capturas y amenazas: las tres preguntas de cada jugada', yo: 0, escenas: [
+  { truco: 'EL RETO', titulo: 'Hay mate en 2. ¿Lo ves?', pre: P, golpes: [
+    { voz: 'Juegas con blancas y tienes una pieza menos. Pero hay *mate en dos.', senala: [['e8 r ¡A por el rey!']], cam: 'general' },
+    { voz: '¿No lo ves? Con estos tres trucos lo vas a encontrar tú solo.', mira: ['e8', 'b3', 'd1', 'g5'], cam: 'cerca' }] },
+  { truco: 'TRUCO 1', titulo: 'Mira primero los jaques', fijate: 'Un jaque deja al rival casi sin respuestas.', tono: 'v', pre: ['e4', 'e5', 'Nf3', 'f6'], golpes: [
+    { voz: 'Truco uno: busca primero los jaques. Las negras acaban de mover *este peón.', senala: [['f6 o Abre la diagonal']] },
+    { voz: '|Caballo come en e5, |peón come…', an: ['Nxe5 !', 'fxe5'] },
+    { voz: '¡Y |dama a h5, jaque! Mira *la diagonal: no hay nadie en medio.', an: ['Qh5+ !'], senala: [['h5-e8 g', 'g6 o', 'f7 o']], cam: 'cerca' },
+    { voz: 'Si tapa con el |peón, |dama come en e5. Otro jaque.', an: ['g6', 'Qxe5+'] },
+    { voz: 'Y fíjate: atacas *al rey y *a la torre a la vez. La torre cae.', senala: [['e5-e8 g', 'e8 r Rey'], ['e5-h8 g', 'h8 g ¡Torre gratis!']], cam: 'cerca' }] },
+  { truco: 'TRUCO 2', titulo: 'No comas sin mirar', fijate: 'Antes de comer: ¿qué me ataca él después?', tono: 'r', pre: D4, golpes: [
+    { voz: 'Truco dos: las capturas. El rival te regala *este peón. ¿Lo comes?', senala: [['f3-e5 o', 'e5 o ¿Gratis?']] },
+    { voz: '|Caballo come en e5. ¡Has caído en la trampa!', an: ['Nxe5 ?'] },
+    { voz: '|Dama a g5. Ataca *tu caballo y *tu peón a la vez.', an: ['Qg5 !'], senala: [['g5-e5 r', 'e5 r Ataque 1'], ['g5-g2 r', 'g2 r Ataque 2']], cam: 'medio' },
+    { voz: '|Comes en f7, |dama come en g2, |torre a f1, y |dama come en e4, jaque.', an: ['Nxf7 ??', 'Qxg2', 'Rf1', 'Qxe4+'] },
+    { voz: '|Tapas con el alfil, y |caballo a f3. ¡Jaque mate!', an: ['Be2', 'Nf3# !!'], cam: 'cerca' },
+    { voz: 'Tu alfil no puede comer el caballo: *está clavado delante de tu rey.', senala: [['e4-e1 r', 'e2 r ¡Clavado!']], cam: 'cerca' }] },
+  { truco: 'LO BUENO', titulo: 'Mira todas las capturas', fijate: 'No juegues la primera captura que veas.', tono: 'v', pre: D4, golpes: [
+    { voz: 'Había otra captura mejor. |Caballo come en d4, |peón come, y |te enrocas.', an: ['Nxd4 !', 'exd4', 'O-O'] },
+    { voz: '*Tu rey está seguro, y tú estás mejor. Así de fácil.', senala: [['g1 g Rey seguro', 'c4-f7 o']] }] },
+  { truco: 'TRUCO 3', titulo: 'Amenaza dos cosas a la vez', fijate: 'Dos amenazas en una jugada: solo puede parar una.', tono: 'v', pre: O, golpes: [
+    { voz: 'Truco tres: las amenazas. La mejor es la doble. |Dama a b3.', an: ['Qb3 !'] },
+    { voz: 'Amenaza una: *comer en f7. Amenaza dos: *comer en b7.', senala: [['c4-f7 g', 'f7 r Amenaza 1'], ['b3-b7 g', 'b7 r Amenaza 2']], cam: 'cerca' },
+    { voz: 'El rival |defiende f7… y tú |comes en b7. Peón de regalo, y *la torre en peligro.', an: ['Qe7', 'Qxb7'], senala: [['b7-a8 g', 'a8 r ¡Torre atacada!']] }] },
+  { truco: 'TU TURNO', titulo: 'Mate en 2: encuéntralo', fijate: 'Busca todos los jaques, hasta el más raro.', pre: P, golpes: [
+    { voz: 'Vuelve al reto. Usa el truco uno: mira todos los jaques, hasta el más raro. ¡Tiempo!', senala: [['e8 r Rey en el centro']], pausa: 5, cam: 'medio', apaga: false }] },
+  { truco: 'SOLUCIÓN', titulo: 'Entrega la dama', fijate: 'Un sacrificio sirve para quitar al defensor.', tono: 'v', pre: P, golpes: [
+    { voz: '¡|Dama a b8, jaque!', an: ['Qb8+ !!'], cam: 'medio' },
+    { voz: 'Parece una locura, pero |el caballo está obligado a comer.', an: ['Nxb8'] },
+    { voz: 'Fíjate: el caballo se ha ido, y *la columna de tu torre queda abierta.', senala: [['d1-d8 g', 'd7 o', 'd8 g ¡Entrada libre!']], cam: 'cerca' },
+    { voz: '|Torre a d8. ¡Jaque mate!', an: ['Rd8# !!'], cam: 'cerca' },
+    { voz: 'El rey no puede comer: *el alfil protege la torre.', senala: [['g5-d8 a', 'd8 a Protegida']], cam: 'medio' }] },
+  { truco: 'GUÁRDATE ESTO', titulo: 'Antes de cada jugada', pre: P, golpes: [
+    { voz: 'Antes de mover, tres preguntas. *Jaques, *capturas, y *amenazas.', lista: [['Jaques', '¿Puedo dar alguno?'], ['Capturas', '¿Cuáles hay? Míralas todas'], ['Amenazas', '¿Puedo atacar dos cosas?']], cam: 'general' },
+    { voz: '*Primero, tus piezas. *Luego, lo mismo con las de tu rival. Y *en bala, al menos sus jaques. ¡Hasta mañana!', lista: [['Tus piezas', 'Jaques, capturas, amenazas'], ['Las de tu rival', 'Las mismas tres preguntas'], ['En bala', 'Al menos, sus jaques']], cam: 'general' }] }
+] };

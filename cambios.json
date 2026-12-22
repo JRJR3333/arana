@@ -1,5 +1,25 @@
 [
  {
+  "v": "0.64.0",
+  "fecha": "2026-12-22",
+  "mejoras": [
+   {
+    "id": "0.64.0-1",
+    "tipo": "grafica",
+    "titulo": "Clases de ajedrez en 3D",
+    "detalle": "Lo pidió Juan: vídeos en 3D animados como en TikTok. Tablero y piezas en 3D con los colores de chess.com, cámara que se acerca a lo que explico, flechas, piezas que saltan y efectos de sonido. La clase 3 está rehecha así y las siguientes salen igual.",
+    "probar": "Diga «clases de ajedrez» y abra la clase 3 (lleva la etiqueta 3D): las piezas deben moverse cuando las nombro."
+   },
+   {
+    "id": "0.64.0-2",
+    "tipo": "diseño",
+    "titulo": "Se ve en qué fijarse",
+    "detalle": "Cada escena tiene un truco en grande, rótulos pegados a las piezas («¡Clavado!», «¡Torre gratis!»), subtítulos palabra a palabra y una tarjeta «Fíjate» con la regla para recordar. Lo que no importa se apaga.",
+    "probar": "En la clase 3, llegue a «Truco 2»: el rótulo «¡Clavado!» debe salir sobre el alfil de e2 cuando lo digo."
+   }
+  ]
+ },
+ {
   "v": "0.63.0",
   "fecha": "2026-12-21",
   "mejoras": [
