@@ -1,7 +1,7 @@
 // Hace una clase del profesor: node ajedrez/clases/hacer.js ajedrez/clases/fuentes/NN-tema.js [--video salida.mp4]
 // 1) comprueba las jugadas con motor.js, 2) pone la voz (Piper, voz es-carlfm-x-low, la que eligió Juan),
 // 3) escribe clases/NN.json y clases/NN.m4a y la apunta en clases/indice.json, 4) con --video graba el .mp4 con Chromium (Playwright).
-// Desde la 0.64.0 las clases nuevas son en 3D: el guion lleva «formato: 3» y se escribe como explica tres/hacer3d.js.
+// Desde la 0.64.0 las clases nuevas son en 3D: el guion lleva «formato: 3» y se escribe como explica tres/guion.js.
 // Necesita python3 con piper-tts (pip install piper-tts) y ffmpeg. La voz se descarga sola de GitHub la primera vez.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
@@ -69,5 +69,5 @@ async function video(C, salida, m4a, tmp) {
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '30', '-i', path.join(fr, '%05d.jpg'), '-i', m4a, '-c:v', 'libx264', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-ar', '44100', '-shortest', '-movflags', '+faststart', salida]);
   console.log('Vídeo:', salida);
 }
-module.exports = { construir, linea };
+module.exports = { construir, linea, voz, dur };
 if (require.main === module) main().catch(e => { console.error(e.message || e); process.exit(1); });

@@ -66,6 +66,8 @@ textarea{width:100%; min-height:130px; font:13px/1.4 var(--mono)}
 #video{position:fixed; inset:0; z-index:20; background:rgba(9,10,20,.97); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 10px)}
 #video[hidden]{display:none}
 #video canvas{max-width:100%; max-height:calc(100dvh - 120px); aspect-ratio:720/1000; border-radius:12px; border:1px solid var(--line)}
+#video #v3Canvas{aspect-ratio:9/16; touch-action:manipulation}
+#vEspera{width:min(320px,90%); text-align:center}
 #video .fila{justify-content:center}
 .oculto{display:none!important}
 @media (prefers-reduced-motion:reduce){.barra i{transition:none}}
@@ -146,6 +148,8 @@ textarea{width:100%; min-height:130px; font:13px/1.4 var(--mono)}
 
 <div id="video" hidden role="dialog" aria-label="Vídeo de la lección">
   <canvas id="vCanvas" width="720" height="1000"></canvas>
+  <canvas id="v3Canvas" class="oculto" width="1080" height="1920" aria-label="Vídeo en 3D: toque para pausar o seguir"></canvas>
+  <div id="vEspera" class="oculto" role="status"><p id="vEsperaT"></p><div class="barra"><i id="vEsperaB"></i></div></div>
   <div class="fila">
     <button class="btn sec" id="vVoz" aria-pressed="true">🔊 Voz</button>
     <button class="btn sec" id="vOtra">↺ Otra vez</button>
@@ -160,6 +164,10 @@ textarea{width:100%; min-height:130px; font:13px/1.4 var(--mono)}
 <script src="profesor.js"></script>
 <script src="leccion.js"></script>
 <script src="voz/voz.js"></script>
+<script src="clases/tres/guion.js"></script>
+<script src="clases/tres/errores.js"></script>
+<script src="clases/tres/sonido.js"></script>
+<script src="clases/tres/reproductor.js"></script>
 <script>
 'use strict';
 const M = self.AjedrezMotor, P = self.Profesor, L = self.Leccion, $ = s => document.querySelector(s);
@@ -317,7 +325,9 @@ function pintarAnalisis() {
     const dib = () => L.tablero(c.getContext('2d'), 0, 0, 264, { pos, girar: j.lado === 1, flechas: fl });
     dib(); setTimeout(dib, 300);   // las piezas son imágenes: se repinta cuando han cargado
   });
-  $('#eLista').querySelectorAll('[data-v]').forEach(b => { b.onclick = () => verVideo(L.guionError(an.jugadas[+b.dataset.v], (ambos ? an.jugadas[+b.dataset.v].lado : lado) === 1)); });
+  $('#eLista').querySelectorAll('[data-v]').forEach(b => { b.onclick = () => {
+    const j = an.jugadas[+b.dataset.v]; verVideo({ tres: () => Errores3D.guionError(Object.assign({ previa: j.i ? an.partida.ucis[j.i - 1] : null }, j)), plano: () => L.guionError(j, (ambos ? j.lado : lado) === 1) });
+  }; });
   $('#todas').classList.remove('oculto');
   let h = '';
   an.jugadas.forEach(j => {
@@ -387,34 +397,42 @@ $('#bLote').onclick = async () => {
   b.disabled = false;
 };
 
-/* ───── El vídeo ───── */
-let rep = null, guionActual = null, voz = true;
-async function verVideo(g) {
-  guionActual = g; $('#video').hidden = false; $('#vNota').textContent = '';
-  if (!rep) rep = new L.Reproductor($('#vCanvas'));
-  rep.voz(voz); rep.parar();
+/* ───── El vídeo: en 3D (0.65.0, clases/tres/); si el aparato no puede, en el tablero plano de antes (leccion.js) ───── */
+let rep = null, rep3 = null, piper = null, video = null, voz = true, plano = false, pedido = 0;
+const espera = (t, f) => { $('#vEspera').classList.toggle('oculto', t == null); if (t != null) { $('#vEsperaT').textContent = t; $('#vEsperaB').style.width = Math.round(100 * (f || 0)) + '%'; } };
+const lienzo = q => { $('#vCanvas').classList.toggle('oculto', q !== 2); $('#v3Canvas').classList.toggle('oculto', q !== 3); };
+async function verVideo(g) {   // g: { tres: () => guion de errores.js, plano: () => guion de leccion.js }
+  const mio = ++pedido; video = g; $('#video').hidden = false; $('#vNota').textContent = ''; lienzo(0); plano = false;
+  if (rep) rep.parar(); if (rep3) rep3.parar(); else rep3 = new Reproductor3D($('#v3Canvas')); rep3.voz(voz); rep3.abrir();
   // la voz 1 (Piper carlfm): la primera vez se descarga (unos 57 MB) y queda guardada
-  if (voz && !rep.tieneVoz1()) {
-    rep.est.cartel = { grande: 'Preparando la voz', peque: 'Solo la primera vez: unos 57 MB.' };
-    const ok = await rep.prepararVoz('voz/', f => { rep.est.cartel = { grande: 'Preparando la voz', peque: `Descargando: ${Math.round(f * 100)}% (solo la primera vez)` }; });
-    rep.est.cartel = null;
-    if (!ok) $('#vNota').textContent = 'La voz 1 no ha cargado: uso la del móvil.';
-    if (guionActual !== g || $('#video').hidden) return;
+  if (voz && !piper) {
+    espera('Preparando la voz (solo la primera vez: unos 57 MB)…', 0);
+    try { piper = await VozPiper.cargar('voz/', f => { if (mio === pedido) espera('Descargando la voz, solo la primera vez…', f); }); } catch (e) { console.warn('voz 1:', e && e.message); $('#vNota').textContent = 'La voz 1 no ha cargado: uso la del móvil.'; }
+    if (mio !== pedido) return;
   }
-  rep.reproducir(g);
+  try {
+    espera('Preparando su vídeo en 3D…', 0);
+    const ok = await rep3.preparar(g.tres(), piper, f => espera('Preparando su vídeo en 3D…', f)); if (!ok || mio !== pedido) return;
+    espera(null); lienzo(3); rep3.seguir(0);
+  } catch (e) {
+    console.warn('vídeo 3D:', e && e.message); if (mio !== pedido) return;
+    plano = true; espera(null); lienzo(2); if (!rep) rep = new L.Reproductor($('#vCanvas')); rep.voz(voz); if (voz) await rep.prepararVoz('voz/'); if (mio === pedido) rep.reproducir(g.plano());
+  }
 }
+$('#v3Canvas').onclick = () => { if (rep3) rep3.tocar(); };
 $('#bVideo').onclick = () => {
   if (!actual) return;
   const otras = actual.hist.filter(e => e.id !== idDe(actual.an));
-  verVideo(L.guionPartida(actual.an, actual.lado, '', { nivel: actual.niv, elo: actual.elo, repetidos: P.repetidos(otras), nHist: otras.length }));
+  const o = { nivel: actual.niv, elo: actual.elo, repetidos: P.repetidos(otras), nHist: otras.length }, { an, lado } = actual;
+  verVideo({ tres: () => Errores3D.guionPartida(an, lado, o), plano: () => L.guionPartida(an, lado, '', o) });
 };
-$('#vOtra').onclick = () => { if (guionActual) { rep.parar(); rep.reproducir(guionActual); } };
-$('#vVoz').onclick = () => { voz = !voz; $('#vVoz').setAttribute('aria-pressed', voz); $('#vVoz').textContent = voz ? '🔊 Voz' : '🔇 Sin voz'; if (rep) rep.voz(voz); };
-$('#vCerrar').onclick = () => { if (rep) rep.parar(); $('#video').hidden = true; };
+$('#vOtra').onclick = () => { if (!video) return; if (plano) { rep.parar(); rep.reproducir(video.plano()); } else if (rep3.estado()) rep3.seguir(0); };
+$('#vVoz').onclick = () => { voz = !voz; $('#vVoz').setAttribute('aria-pressed', voz); $('#vVoz').textContent = voz ? '🔊 Voz' : '🔇 Sin voz'; if (rep) rep.voz(voz); if (rep3) rep3.voz(voz); };
+$('#vCerrar').onclick = () => { pedido++; if (rep) rep.parar(); if (rep3) rep3.cerrar(); espera(null); $('#video').hidden = true; };
 $('#vGrabar').onclick = async () => {
-  if (!guionActual || !rep) return;
-  rep.parar(); $('#vNota').textContent = rep.tieneVoz1() && voz ? 'Grabando el vídeo con la voz y los subtítulos…' : 'Grabando el vídeo (con subtítulos; la voz del móvil no se puede grabar)…';
-  const blob = await rep.grabar(guionActual);
+  if (!video || (plano ? !rep : !rep3.estado())) return;
+  if (plano) rep.parar(); $('#vNota').textContent = piper && voz ? 'Grabando el vídeo con la voz y los subtítulos…' : 'Grabando el vídeo (con subtítulos; la voz del móvil no se puede grabar)…';
+  const mio = pedido, blob = plano ? await rep.grabar(video.plano()) : await rep3.grabar(); if (mio !== pedido) return;
   if (!blob) { $('#vNota').textContent = 'Este aparato no deja grabar el vídeo.'; return; }
   const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', nombre = `leccion-ajedrez.${ext}`;
   try {

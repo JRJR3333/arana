@@ -172,7 +172,7 @@ export function Clase3D(canvas, C) {
   }
   // La insignia de la jugada, como en chess.com: !! ! ? ??
   function insignia(m, t) {
-    const k = rebote((t - m.t - DUR_MOV) / .3); if (k <= 0) return; const [px, py] = enPantalla(m.u.slice(2, 4), 1.05), c = { '!!': '#1fc7b6', '!': '#5c9be0', '?': '#ff8b3d', '??': '#fa3b30' }[m.nota] || '#8fdc3f', x = px + 62, y = py - 8;
+    const k = rebote((t - m.t - DUR_MOV) / .3); if (k <= 0) return; const [px, py] = enPantalla(m.u.slice(2, 4), 1.05), c = { '!!': '#1fc7b6', '!': '#5c9be0', '?!': '#f2b632', '?': '#ff8b3d', '??': '#fa3b30' }[m.nota] || '#8fdc3f', x = px + 62, y = py - 8;
     escala(x, y, k, () => { g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 14; g.fillStyle = c; g.beginPath(); g.arc(x, y, 44, 0, 7); g.fill(); g.restore(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x, y, 44, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; fuente(52, 900); g.fillText(m.nota, x, y + 19); g.textAlign = 'left'; });
   }
   // Subtítulos: grupos cortos, la palabra que suena en amarillo
@@ -203,10 +203,11 @@ export function Clase3D(canvas, C) {
     ojo(112, y + 72, 40, c); fuente(27, 900); g.textAlign = 'center'; g.fillStyle = c; g.fillText('FÍJATE', 112, y + 142); g.textAlign = 'left';
     g.fillStyle = '#fff'; fuente(46, 700); ls.forEach((l, i) => g.fillText(l, 196, y + (ls.length > 1 ? 74 : 102) + i * 58));
   }
+  const cabe = (s, n, peso) => { do fuente(n, peso); while (g.measureText(s).width > W - 340 && --n > 24); };
   function lista(gp, t) {   // la chuleta del final: las ideas, una a una, tapando el tablero a medias
     const L = gp.lista; if (!L) return; const k0 = ease((t - gp.t) / .4); g.fillStyle = `rgba(10,14,20,${.72 * k0})`; g.fillRect(0, 0, W, H);
     const alto = 170, y0 = VY + (VH - L.length * (alto + 26)) / 2; L.forEach((x, i) => { const k = rebote((t - x.t) / .4); if (k <= 0) return; const y = y0 + i * (alto + 26);
-      escala(W / 2, y + alto / 2, k, () => { g.fillStyle = '#fff'; caja(70, y, W - 140, alto, 30); g.fill(); g.fillStyle = COL.g; g.beginPath(); g.arc(160, y + alto / 2, 52, 0, 7); g.fill(); g.fillStyle = '#14160f'; g.textAlign = 'center'; fuente(60, 900); g.fillText(i + 1, 160, y + alto / 2 + 21); g.textAlign = 'left'; g.fillStyle = '#161a22'; fuente(56, 900); g.fillText(x.txt, 240, y + (x.sub ? 78 : 104)); if (x.sub) { fuente(38, 600); g.fillStyle = '#4c5563'; g.fillText(x.sub, 240, y + 130); } }); });
+      escala(W / 2, y + alto / 2, k, () => { g.fillStyle = '#fff'; caja(70, y, W - 140, alto, 30); g.fill(); g.fillStyle = COL.g; g.beginPath(); g.arc(160, y + alto / 2, 52, 0, 7); g.fill(); g.fillStyle = '#14160f'; g.textAlign = 'center'; fuente(60, 900); g.fillText(i + 1, 160, y + alto / 2 + 21); g.textAlign = 'left'; g.fillStyle = '#161a22'; cabe(x.txt, 56, 900); g.fillText(x.txt, 240, y + (x.sub ? 78 : 104)); if (x.sub) { cabe(x.sub, 38, 600); g.fillStyle = '#4c5563'; g.fillText(x.sub, 240, y + 130); } }); });
   }
   function pausa(gp, t) {
     if (!gp.pausa) return; const q = t - (gp.t + gp.dur - gp.pausa); if (q < 0) return; const quedan = gp.pausa - q, n = Math.ceil(quedan), f = quedan - Math.floor(quedan) || 1, cx = W / 2, cy = 1545;
