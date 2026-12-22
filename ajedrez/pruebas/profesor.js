@@ -40,5 +40,12 @@ let buf = ''; ch.stdout.on('data', d => { buf += d; let i; while ((i = buf.index
   if (cf7.tipo !== 'grave' || cf7.uci !== 'e5f7') fallo('5.Nxf7 debería ser un error grave');
   const nf6 = b.jugadas[5];
   if (nf6.tipo !== 'grave' || nf6.causa !== 'mate-permitido') fallo('3…Nf6 debería ser error grave que permite mate');
+  // un cambio de damas a medias no es perder la dama (0.65.0): …Dxc3 Cxc3
+  if (P.materialTras('r1b1kbnr/ppp2ppp/2p5/4P3/1q6/2QB4/PPP2PPP/RNB1K2R b KQkq - 0 7', ['b4c3'], 1, 0) !== P.material(new (require('../motor.js').Pos)('r1b1kbnr/ppp2ppp/2p5/4P3/1q6/2QB4/PPP2PPP/RNB1K2R b KQkq - 0 7'), 0)) fallo('materialTras corta a mitad de un cambio');
+  // los vídeos en 3D: cada error y la partida entera dan un guion con jugadas legales, voz y tiempos
+  const E = require('../clases/tres/errores.js'), G = require('../clases/tres/guion.js');
+  const tiempos = F => { const es = G.construir(F), { total } = G.cronometrar(es, x => ({ archivo: x, dur: x.length / 14 })); if (!(total > 5)) fallo('guion 3D sin duración'); return es; };
+  for (const [r, l] of [[a, 0], [b, 1]]) { tiempos(E.guionPartida(r, l, { elo: 1476 })); for (const j of r.jugadas.filter(j => j.texto)) tiempos(E.guionError(j)); }
+  if (!tiempos(E.guionError(nf6)).some(e => e.golpes.some(g => g.movs.some(m => m.mate)))) fallo('el vídeo 3D de 3…Nf6 debería enseñar el mate');
   console.log('profesor: bien');
 })();

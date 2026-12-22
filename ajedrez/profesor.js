@@ -123,8 +123,16 @@ function material(pos, lado) {
 // Juega una línea UCI (sin pasar de n medias jugadas) y devuelve el material final para «lado»
 function materialTras(fen, linea, n, lado) {
   const pos = new M.Pos(fen); let k = 0;
-  for (const u of linea.slice(0, n)) { const m = M.parseUci(pos, u); if (!m) break; pos.make(m); k++; }
-  return material(pos, lado);
+  let come = -1;   // no se corta a mitad de un cambio: si la última jugada come, se sigue hasta que acabe (0.65.0)
+  for (const u of linea) { const m = M.parseUci(pos, u); if (!m || (k >= n && !((m >> 17) & 3))) break; come = (m >> 17) & 3 ? M.mTo(m) : -1; pos.make(m); k++; }
+  const mat = material(pos, lado); if (come < 0) return mat;
+  const g = recobra(pos, come); return mat + (pos.side === lado ? g : -g);
+}
+// Lo que gana quien mueve si sigue comiendo en esa casilla (siempre con su pieza más barata; 0 si no le conviene)
+function recobra(pos, sq) {
+  const v = VALOR[tipo(pos, sq)]; let c = 0, vc = 99;
+  for (const m of M.legal(pos)) if (M.mTo(m) === sq && (m >> 17) & 3) { const x = VALOR[tipo(pos, M.mFrom(m))] || 50; if (x < vc) { vc = x; c = m; } }
+  if (!c) return 0; pos.make(c); const r = Math.max(0, v - recobra(pos, sq)); pos.unmake(); return r;
 }
 function lineaSAN(fen, linea, n) {
   const ss = M.sanLista(fen, linea.slice(0, n)), pos = new M.Pos(fen); let num = pos.full, negras = pos.side === 1, out = [];
@@ -178,7 +186,7 @@ function explicar(j) {
   const antes = comoVa(j.cpAntes, lado), tras = comoVa(j.cpDespues, lado);
   if (antes !== tras) texto += ` Estabas ${antes} y pasas a estar ${tras}.`;
   if (causa !== 'mate-perdido' && causa !== 'captura-perdida' && causa !== 'tactica-perdida' && laMejor && laMejor !== tuJugada) texto += ` Lo mejor era ${laMejor}.`;
-  return { causa, texto, consejo: CONSEJO[causa], laMejor, tuJugada };
+  return { causa, texto, consejo: CONSEJO[causa], laMejor, tuJugada, perdido, ganable };
 }
 const CONSEJO = {
   'mate-permitido': 'Antes de mover, mira todos los jaques que puede darte tu rival después de tu jugada.',
@@ -323,6 +331,6 @@ function ladoDe(tags, usuario) {
 }
 
 const API = { RITMOS, estadisticasChessCom, porRitmo, NIVELES, eloDe, nivel, repetidos, elegir, leerPGN, leerPartida, partirPGN, crearUCI, analizar, explicar, resumir, partidasChessCom, partidasLichess, ladoDe,
-  sanES, decir, lineaSAN, comoVa, ganarPct, pctPara, precision, UMBRAL, TIPO, CONSEJO, CAUSA_TXT, NOMBRE, material };
+  materialTras, sanES, decir, lineaSAN, comoVa, ganarPct, pctPara, precision, UMBRAL, TIPO, CONSEJO, CAUSA_TXT, NOMBRE, material };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Profesor = API;
 })(typeof self !== 'undefined' ? self : this);

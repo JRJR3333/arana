@@ -1,4 +1,4 @@
-// Clase 3 (táctica), en 3D (0.64.0): jaques, capturas y amenazas. Cómo se escribe un guion: ../tres/hacer3d.js.
+// Clase 3 (táctica), en 3D (0.64.0): jaques, capturas y amenazas. Cómo se escribe un guion: ../tres/guion.js.
 // Todas las líneas comprobadas con el Stockfish del repo (profundidad 18, evaluación desde las blancas):
 // Damiano 4.Dh5+ +4,3 · Italiana 3...Cd4: 4.Cxe5? −0,9, 5.Cxf7?? −6,5 y mate; 4.Cxd4 +1,0
 // Ópera (Morphy, París 1858) 7.Db3 +2,8 y 8.Dxb7 +3,0; 16.Db8+ mate en 2.
