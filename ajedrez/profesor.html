@@ -77,6 +77,11 @@ textarea{width:100%; min-height:130px; font:13px/1.4 var(--mono)}
   <h1>Profesor de ajedrez</h1>
 </header>
 <main>
+  <section class="card" id="clases">
+    <h2>Clases</h2>
+    <p class="nota" id="cNota">Una clase en vídeo cada día: aperturas, táctica, finales y estrategia.</p>
+    <div class="fila" style="margin-top:8px"><button class="btn vid" id="bClases">▶ Ver las clases</button></div>
+  </section>
   <section class="card" id="traer">
     <h2>Tus partidas</h2>
     <div class="tabs" role="group" aria-label="De dónde">
@@ -171,6 +176,13 @@ $('#salir').onclick = () => {
   if (parent !== self) { parent.postMessage({ arana: 'ajedrez-salir' }, '*'); return; }
   if (history.length > 1) history.back(); else location.href = '../';
 };
+
+/* ───── Las clases (0.63.0): clases.html, con las clases de clases/indice.json ───── */
+$('#bClases').onclick = () => { location.href = 'clases.html' + (PLAT ? '?plat=' + encodeURIComponent(PLAT) : ''); };
+fetch('clases/indice.json', { cache: 'no-cache' }).then(r => r.json()).then(ix => {
+  const vistas = lee('arana.profesor.clases', []), nuevas = ix.filter(c => !vistas.includes(c.n)), u = ix[ix.length - 1];
+  if (u) $('#cNota').textContent = (nuevas.length ? (nuevas.length === 1 ? 'Tiene una clase nueva' : `Tiene ${nuevas.length} clases nuevas`) : 'Ha visto todas las clases') + `. La última: ${u.titulo}.`;
+}).catch(() => {});
 
 /* ───── De dónde vienen las partidas ───── */
 let fuente = lee(K.fuente, 'chesscom');

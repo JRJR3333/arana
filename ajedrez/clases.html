@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#302e2b">
+<title>Clases de ajedrez</title>
+<style>
+/* Las clases del profesor (0.63.0): lista de clases y reproductor con su voz. El tablero lo dibuja clases/dibujo.js. */
+*{box-sizing:border-box}
+html,body{margin:0; height:100%; background:#302e2b; color:#fff; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif; -webkit-tap-highlight-color:transparent}
+button{font:inherit; color:inherit; cursor:pointer}
+header{position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:8px; padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px; background:#262421}
+header h1{flex:1; margin:0; font:700 17px/1.2 inherit}
+.ib{border:1px solid #4b4847; background:none; border-radius:10px; min-width:44px; height:44px; padding:0 12px; font-size:18px}
+#lista{max-width:720px; margin:0 auto; padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 30px)}
+.clase{display:flex; gap:12px; align-items:center; width:100%; text-align:left; background:#262421; border:0; border-radius:12px; padding:12px 14px; margin:0 0 10px; min-height:64px}
+.clase b{display:block; font-size:16px}
+.clase span{display:block; color:#bab9b8; font-size:14px; margin-top:3px}
+.clase i{font-style:normal; font-size:26px; color:#81b64c; width:30px; text-align:center}
+.clase.vista i{color:#8a8682}
+.nota{color:#bab9b8; font-size:14px; line-height:1.4}
+#ver{position:fixed; inset:0; z-index:5; background:#302e2b; display:flex; flex-direction:column; align-items:center}
+#ver[hidden]{display:none}
+#cv{flex:1; min-height:0; max-width:100%; aspect-ratio:9/16; object-fit:contain; touch-action:manipulation}
+#mandos{display:flex; gap:10px; justify-content:center; padding:8px 12px calc(env(safe-area-inset-bottom,0px) + 10px)}
+#mandos .ib{min-width:56px}
+</style>
+</head>
+<body>
+<header>
+  <button class="ib" id="salir" aria-label="Volver">←</button>
+  <h1>Clases de ajedrez</h1>
+</header>
+<main id="lista" aria-live="polite"><p class="nota">Cargando las clases…</p></main>
+<div id="ver" hidden role="dialog" aria-label="Clase">
+  <canvas id="cv" width="720" height="1280" aria-label="Tablero de la clase"></canvas>
+  <div id="mandos">
+    <button class="ib" id="cerrar" aria-label="Cerrar la clase">✕</button>
+    <button class="ib" id="atras" aria-label="Escena anterior">⏮</button>
+    <button class="ib" id="play" aria-label="Pausa">❚❚</button>
+    <button class="ib" id="adelante" aria-label="Escena siguiente">⏭</button>
+  </div>
+</div>
+<audio id="voz" preload="auto" playsinline></audio>
+<script src="piezas.js"></script>
+<script src="clases/dibujo.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), PLAT = Q.get('plat') || '';
+const VISTAS = 'arana.profesor.clases';   // números de las clases ya vistas
+const lee = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const pon = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const nn = n => String(n).padStart(2, '0'), min = s => Math.max(1, Math.round(s / 60)) + ' min';
+// Volver al profesor (de donde se entra); si se abrió suelta, como el profesor
+$('#salir').onclick = () => {
+  if (history.length > 1 && document.referrer) { history.back(); return; }
+  location.href = 'profesor.html' + (PLAT ? '?plat=' + encodeURIComponent(PLAT) : '');
+};
+
+/* ───── La lista ───── */
+let indice = [];
+async function lista() {
+  try { indice = await (await fetch('clases/indice.json', { cache: 'no-cache' })).json(); }
+  catch (e) { $('#lista').innerHTML = '<p class="nota">No he podido cargar las clases. Compruebe la conexión.</p>'; return; }
+  const vistas = lee(VISTAS, []);
+  const nuevas = indice.filter(c => !vistas.includes(c.n)).length;
+  $('#lista').innerHTML = `<p class="nota">${nuevas ? `Tiene ${nuevas === 1 ? 'una clase nueva' : nuevas + ' clases nuevas'}.` : 'Ha visto todas las clases.'} Cada día llega una: aperturas, táctica, finales y estrategia.</p>` +
+    indice.slice().reverse().map(c => `<button class="clase${vistas.includes(c.n) ? ' vista' : ''}" data-n="${c.n}"><i>${vistas.includes(c.n) ? '✓' : '▶'}</i><div><b>${esc(c.titulo)}</b><span>${esc(c.tema)} · ${esc(c.nombre)} · ${min(c.duracion)}</span></div></button>`).join('');
+  document.querySelectorAll('.clase').forEach(b => b.onclick = () => abrir(+b.dataset.n));
+  const q = +Q.get('n'); if (q && indice.some(c => c.n === q)) abrir(q);
+}
+
+/* ───── El reproductor: el lienzo sigue al audio; sin audio, sigue al reloj ───── */
+const cv = $('#cv'), au = $('#voz');
+let clase = null, sinAudio = false, reloj = 0, ultimo = 0, parado = true, raf = 0;
+const ahora = () => sinAudio ? reloj : au.currentTime;
+function ir(t) { t = Math.max(0, Math.min(t, clase.TOTAL - .05)); if (sinAudio) reloj = t; else au.currentTime = t; clase.draw(t); }
+function bucle(ts) {
+  if (sinAudio && !parado) { reloj += Math.min(.1, (ts - ultimo) / 1000); }
+  ultimo = ts; const t = ahora(); clase.draw(t);
+  if (t >= clase.TOTAL - .06) { terminar(); return; }
+  raf = requestAnimationFrame(bucle);
+}
+function reproducir() { parado = false; $('#play').textContent = '❚❚'; $('#play').setAttribute('aria-label', 'Pausa');
+  // si el navegador no deja sonar sin un toque, se queda en pausa: el siguiente toque en ▶ ya suena
+  if (!sinAudio) au.play().catch(() => { if (!sinAudio) pausar(); });
+  cancelAnimationFrame(raf); ultimo = performance.now(); raf = requestAnimationFrame(bucle); }
+function pausar() { parado = true; au.pause(); $('#play').textContent = '▶'; $('#play').setAttribute('aria-label', 'Seguir'); }
+function terminar() { pausar(); const v = lee(VISTAS, []); if (clase && !v.includes(clase.n)) { v.push(clase.n); pon(VISTAS, v); } }
+async function abrir(n) {
+  // el audio se pide ya, dentro del toque (Safari solo deja sonar dentro de un toque)
+  sinAudio = false; au.onerror = () => { if (clase) { sinAudio = true; reloj = au.currentTime || 0; } };
+  au.src = `clases/${nn(n)}.m4a`; au.play().then(() => { if (!clase || parado) au.pause(); }).catch(() => {});
+  let C; try { C = await (await fetch(`clases/${nn(n)}.json`)).json(); } catch (e) { alertaLista('No he podido cargar esa clase.'); return; }
+  clase = ClaseAjedrez.Clase(cv, C); clase.n = n; reloj = 0; parado = true; try { au.currentTime = 0; } catch (e) {}
+  $('#ver').hidden = false; clase.draw(0);
+  // las piezas son imágenes: espera a que estén antes de empezar
+  const listo = () => clase.listo() ? reproducir() : setTimeout(listo, 50); listo();
+}
+function alertaLista(t) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = t; $('#lista').prepend(p); }
+function escena(d) { const t = ahora(), E = clase.escenas, i = E.findIndex(e => t >= e.t && t < e.t + e.dur);
+  const j = d < 0 ? (t - E[Math.max(0, i)].t > 1.5 ? i : i - 1) : i + 1; ir(E[Math.max(0, Math.min(E.length - 1, j))].t); if (parado) clase.draw(ahora()); }
+$('#play').onclick = () => parado ? (ahora() >= clase.TOTAL - .1 && ir(0), reproducir()) : pausar();
+$('#cv').onclick = () => $('#play').click();
+$('#atras').onclick = () => escena(-1);
+$('#adelante').onclick = () => escena(1);
+$('#cerrar').onclick = () => { if (clase && ahora() > clase.TOTAL * .8) terminar(); pausar(); cancelAnimationFrame(raf); au.removeAttribute('src'); $('#ver').hidden = true; clase = null; lista(); };
+window.__clases = { lista, abrir, estado: () => clase && { t: ahora(), total: clase.TOTAL, parado, sinAudio } };
+lista();
+</script>
+</body>
+</html>

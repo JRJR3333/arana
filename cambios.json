@@ -1,5 +1,25 @@
 [
  {
+  "v": "0.63.0",
+  "fecha": "2026-12-21",
+  "mejoras": [
+   {
+    "id": "0.63.0-1",
+    "tipo": "funcionalidad",
+    "titulo": "Clases de ajedrez en vídeo",
+    "detalle": "Lo pidió Juan: en el profesor hay una tarjeta «Clases» con una clase al día (aperturas, táctica, finales, estrategia) para su nivel de rápidas. Tablero como el de chess.com visto desde su lado, una flecha en cada jugada, casillas marcadas, una pausa para pensar y la voz 1 que eligió.",
+    "probar": "Diga «clases de ajedrez», pulse «▶ Ver las clases» y abra la clase 1: debe oírse la voz y moverse las piezas a la vez."
+   },
+   {
+    "id": "0.63.0-2",
+    "tipo": "grafica",
+    "titulo": "Mandos de la clase",
+    "detalle": "Tocar el tablero pausa o sigue; ⏮ y ⏭ saltan de escena. Las clases vistas salen con ✓ y el profesor dice cuántas nuevas tiene.",
+    "probar": "En la clase 1 pulse ⏭ dos veces: debe saltar a «Opción tranquila: 3...Ac5» con su voz."
+   }
+  ]
+ },
+ {
   "v": "0.62.0",
   "fecha": "2026-12-21",
   "mejoras": [
