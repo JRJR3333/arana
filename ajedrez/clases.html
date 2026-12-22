@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#302e2b">
 <title>Clases de ajedrez</title>
 <style>
-/* Las clases del profesor (0.63.0): lista de clases y reproductor con su voz. El tablero lo dibuja clases/dibujo.js. */
+/* Las clases del profesor (0.63.0): lista de clases y reproductor con su voz. El tablero lo dibuja clases/dibujo.js y,
+   desde la 0.64.0, las clases en 3D (formato 3) clases/tres/clase3d.js. */
 *{box-sizing:border-box}
 html,body{margin:0; height:100%; background:#302e2b; color:#fff; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif; -webkit-tap-highlight-color:transparent}
 button{font:inherit; color:inherit; cursor:pointer}
@@ -16,6 +17,7 @@ header h1{flex:1; margin:0; font:700 17px/1.2 inherit}
 #lista{max-width:720px; margin:0 auto; padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 30px)}
 .clase{display:flex; gap:12px; align-items:center; width:100%; text-align:left; background:#262421; border:0; border-radius:12px; padding:12px 14px; margin:0 0 10px; min-height:64px}
 .clase b{display:block; font-size:16px}
+.clase em{font:800 12px/1 inherit; background:#81b64c; color:#14160f; border-radius:6px; padding:3px 6px; vertical-align:middle}
 .clase span{display:block; color:#bab9b8; font-size:14px; margin-top:3px}
 .clase i{font-style:normal; font-size:26px; color:#81b64c; width:30px; text-align:center}
 .clase.vista i{color:#8a8682}
@@ -67,7 +69,7 @@ async function lista() {
   const vistas = lee(VISTAS, []);
   const nuevas = indice.filter(c => !vistas.includes(c.n)).length;
   $('#lista').innerHTML = `<p class="nota">${nuevas ? `Tiene ${nuevas === 1 ? 'una clase nueva' : nuevas + ' clases nuevas'}.` : 'Ha visto todas las clases.'} Cada día llega una: aperturas, táctica, finales y estrategia.</p>` +
-    indice.slice().reverse().map(c => `<button class="clase${vistas.includes(c.n) ? ' vista' : ''}" data-n="${c.n}"><i>${vistas.includes(c.n) ? '✓' : '▶'}</i><div><b>${esc(c.titulo)}</b><span>${esc(c.tema)} · ${esc(c.nombre)} · ${min(c.duracion)}</span></div></button>`).join('');
+    indice.slice().reverse().map(c => `<button class="clase${vistas.includes(c.n) ? ' vista' : ''}" data-n="${c.n}"><i>${vistas.includes(c.n) ? '✓' : '▶'}</i><div><b>${esc(c.titulo)}${c.formato === 3 ? ' <em>3D</em>' : ''}</b><span>${esc(c.tema)} · ${esc(c.nombre)} · ${min(c.duracion)}</span></div></button>`).join('');
   document.querySelectorAll('.clase').forEach(b => b.onclick = () => abrir(+b.dataset.n));
   const q = +Q.get('n'); if (q && indice.some(c => c.n === q)) abrir(q);
 }
@@ -94,11 +96,18 @@ async function abrir(n) {
   sinAudio = false; au.onerror = () => { if (clase) { sinAudio = true; reloj = au.currentTime || 0; } };
   au.src = `clases/${nn(n)}.m4a`; au.play().then(() => { if (!clase || parado) au.pause(); }).catch(() => {});
   let C; try { C = await (await fetch(`clases/${nn(n)}.json`)).json(); } catch (e) { alertaLista('No he podido cargar esa clase.'); return; }
-  clase = ClaseAjedrez.Clase(cv, C); clase.n = n; reloj = 0; parado = true; try { au.currentTime = 0; } catch (e) {}
+  soltar();
+  if (C.formato === 3) {
+    try { const { Clase3D } = await import('./clases/tres/clase3d.js'); cv.width = 1080; cv.height = 1920; clase = Clase3D(cv, C); }
+    catch (e) { console.warn('clase 3D:', e && e.message); au.pause(); alertaLista('Este aparato no puede mostrar la clase en 3D ahora mismo. Cierre otras pestañas y pruebe otra vez.'); return; }
+  } else { cv.width = 720; cv.height = 1280; clase = ClaseAjedrez.Clase(cv, C); }
+  clase.n = n; reloj = 0; parado = true; try { au.currentTime = 0; } catch (e) {}
   $('#ver').hidden = false; clase.draw(0);
   // las piezas son imágenes: espera a que estén antes de empezar
   const listo = () => clase.listo() ? reproducir() : setTimeout(listo, 50); listo();
 }
+// Deja libre la gráfica al cerrar una clase en 3D
+function soltar() { if (clase && clase.cerrar) clase.cerrar(); clase = null; }
 function alertaLista(t) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = t; $('#lista').prepend(p); }
 function escena(d) { const t = ahora(), E = clase.escenas, i = E.findIndex(e => t >= e.t && t < e.t + e.dur);
   const j = d < 0 ? (t - E[Math.max(0, i)].t > 1.5 ? i : i - 1) : i + 1; ir(E[Math.max(0, Math.min(E.length - 1, j))].t); if (parado) clase.draw(ahora()); }
@@ -106,7 +115,7 @@ $('#play').onclick = () => parado ? (ahora() >= clase.TOTAL - .1 && ir(0), repro
 $('#cv').onclick = () => $('#play').click();
 $('#atras').onclick = () => escena(-1);
 $('#adelante').onclick = () => escena(1);
-$('#cerrar').onclick = () => { if (clase && ahora() > clase.TOTAL * .8) terminar(); pausar(); cancelAnimationFrame(raf); au.removeAttribute('src'); $('#ver').hidden = true; clase = null; lista(); };
+$('#cerrar').onclick = () => { if (clase && ahora() > clase.TOTAL * .8) terminar(); pausar(); cancelAnimationFrame(raf); au.removeAttribute('src'); $('#ver').hidden = true; soltar(); lista(); };
 window.__clases = { lista, abrir, estado: () => clase && { t: ahora(), total: clase.TOTAL, parado, sinAudio } };
 lista();
 </script>

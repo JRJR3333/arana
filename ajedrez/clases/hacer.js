@@ -1,6 +1,7 @@
 // Hace una clase del profesor: node ajedrez/clases/hacer.js ajedrez/clases/fuentes/NN-tema.js [--video salida.mp4]
 // 1) comprueba las jugadas con motor.js, 2) pone la voz (Piper, voz es-carlfm-x-low, la que eligió Juan),
 // 3) escribe clases/NN.json y clases/NN.m4a y la apunta en clases/indice.json, 4) con --video graba el .mp4 con Chromium (Playwright).
+// Desde la 0.64.0 las clases nuevas son en 3D: el guion lleva «formato: 3» y se escribe como explica tres/hacer3d.js.
 // Necesita python3 con piper-tts (pip install piper-tts) y ffmpeg. La voz se descarga sola de GitHub la primera vez.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
@@ -15,6 +16,7 @@ function linea(sans, fen) {
 }
 const CASILLA = /^[a-h][1-8]$/;
 function construir(F) {
+  if (F.formato === 3) return require('./tres/hacer3d.js').construir(F);
   return F.escenas.map((o, i) => {
     const pre = linea(o.pre || []), fen = pre.fens[pre.fens.length - 1], an = linea(o.an || [], fen);
     for (const [a, b, c] of o.flechas || []) if (!CASILLA.test(a) || !CASILLA.test(b) || !/^[gro]$/.test(c)) throw new Error(`Escena ${i}: flecha mal escrita ${a} ${b} ${c}`);
@@ -30,9 +32,20 @@ function voz() {
   execFileSync('curl', ['-sSL', '-o', tgz, VOZ_URL]); execFileSync('tar', ['xzf', tgz, '-C', VOZ_DIR]); fs.unlinkSync(tgz); return VOZ;
 }
 const dur = f => +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString();
+// La pone (o la cambia) en clases/indice.json
+function apuntar(C) {
+  const nn = String(C.n).padStart(2, '0');
+  const idxF = path.join(DIR, 'indice.json'), idx = fs.existsSync(idxF) ? JSON.parse(fs.readFileSync(idxF, 'utf8')) : [];
+  const item = { n: C.n, tema: C.tema, titulo: C.titulo, nombre: C.nombre, duracion: C.duracion, fecha: new Date().toISOString().slice(0, 10) }; if (C.formato) item.formato = C.formato;
+  const k = idx.findIndex(x => x.n === C.n); if (k >= 0) idx[k] = Object.assign(idx[k], item, { fecha: idx[k].fecha }); else idx.push(item); idx.sort((a, b) => a.n - b.n);
+  fs.writeFileSync(idxF, JSON.stringify(idx, null, 1) + '\n');
+  console.log(`Clase ${nn}: ${C.escenas.length} escenas, ${C.duracion} s → ${nn}.json y ${nn}.m4a`);
+}
 async function main() {
   const [, , fuente, ...resto] = process.argv; if (!fuente) { console.error('Uso: node hacer.js fuentes/NN-tema.js [--video salida.mp4]'); process.exit(1); }
-  const F = require(path.resolve(fuente)), nn = String(F.n).padStart(2, '0'), C = { n: F.n, tema: F.tema, titulo: F.titulo, nombre: F.nombre, yo: F.yo, rival: F.rival, juan: F.juan, reloj: F.reloj || '10:00', escenas: construir(F) };
+  const F = require(path.resolve(fuente));
+  if (F.formato === 3) { const C3 = await require('./tres/hacer3d.js').hacer(F, resto, { voz, dur }); if (C3) apuntar(C3); return; }
+  const nn = String(F.n).padStart(2, '0'), C = { n: F.n, tema: F.tema, titulo: F.titulo, nombre: F.nombre, yo: F.yo, rival: F.rival, juan: F.juan, reloj: F.reloj || '10:00', escenas: construir(F) };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clase-')), modelo = voz();
   C.escenas.forEach((e, i) => { const w = path.join(tmp, i + '.wav'); execFileSync('python3', ['-m', 'piper', '-m', modelo, '-f', w, '--sentence-silence', '0.25'], { input: e.voz, stdio: ['pipe', 'ignore', 'ignore'] }); e.vozDur = +dur(w).toFixed(3); });
   // la voz de cada escena empieza RETRASO_VOZ segundos después de la escena (igual que en dibujo.js)
@@ -42,11 +55,7 @@ async function main() {
   const m4a = path.join(DIR, nn + '.m4a'); execFileSync('ffmpeg', ['-v', 'error', '-y', ...ins, '-filter_complex', mezcla, '-map', '[out]', '-ac', '1', '-c:a', 'aac', '-b:a', '24k', m4a]);
   C.duracion = +TOTAL.toFixed(1); for (const e of C.escenas) { delete e.t; delete e.dur; }
   fs.writeFileSync(path.join(DIR, nn + '.json'), JSON.stringify(C));
-  const idxF = path.join(DIR, 'indice.json'), idx = fs.existsSync(idxF) ? JSON.parse(fs.readFileSync(idxF, 'utf8')) : [];
-  const item = { n: C.n, tema: C.tema, titulo: C.titulo, nombre: C.nombre, duracion: C.duracion, fecha: new Date().toISOString().slice(0, 10) };
-  const k = idx.findIndex(x => x.n === C.n); if (k >= 0) idx[k] = Object.assign(idx[k], item, { fecha: idx[k].fecha }); else idx.push(item); idx.sort((a, b) => a.n - b.n);
-  fs.writeFileSync(idxF, JSON.stringify(idx, null, 1) + '\n');
-  console.log(`Clase ${nn}: ${C.escenas.length} escenas, ${C.duracion} s → ${nn}.json y ${nn}.m4a`);
+  apuntar(C);
   const iv = resto.indexOf('--video'); if (iv >= 0) await video(C, resto[iv + 1] || path.join(tmp, nn + '.mp4'), m4a, tmp);
   fs.rmSync(tmp, { recursive: true, force: true });
 }
