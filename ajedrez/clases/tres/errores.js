@@ -98,7 +98,7 @@ function escenaBuena(j, op, k, dichas, puzle) {
   else if (id) {
     b.push({ voz: `La idea es *${id.que}.`, senala: [id.senala], cam: 'cerca' });
     if (/^gana/.test(id.k)) { let n = 1; const m0 = P.material(pos, j.lado), meta = P.materialTras(j.fen, op.pv, 6, j.lado) - m0; while (n < Math.min(6, op.pv.length) && P.materialTras(j.fen, op.pv.slice(0, n), n, j.lado) - m0 < meta) n++; if (n > 1) b.push(...golpesLinea(p2.fen(), op.pv.slice(1, n), 'Sigue así: ')); }
-    if (dos && !k && dos.que.length < 90) b.push({ voz: `Y además, *${dos.que}.`, senala: [dos.senala], cam: 'medio' });
+    if (dos && dos.que.length < 90) b.push({ voz: `Y además, *${dos.que}.`, senala: [dos.senala], cam: 'medio' });
   } else {   // sin una idea clara: se enseña cómo sigue
     const l = op.pv.length > 2 ? linea(p2.fen(), op.pv.slice(1, 3)) : null, [x, y] = l && l.an.length === 2 ? l.txt.split(' y |') : [];
     if (y) b.push({ voz: `Si tu rival juega ${x}, sigues con |${y}.`, an: l.an, cam: 'medio' });
@@ -106,10 +106,10 @@ function escenaBuena(j, op, k, dichas, puzle) {
   const no = !puzle && !mate && ids.find(x => x.no && !dichas.has(x.no)); if (no) { dichas.add(no.no); b.push({ voz: `Tu jugada ${no.no}.`, cam: 'general' }); }
   return B;
 }
-/* maximo: cuántas jugadas buenas se enseñan */
-function escenasError(j, etiqueta, maximo) {
-  const ops = buenasDe(j).slice(0, maximo || 3), dichas = new Set(['mate-perdido', 'captura-perdida', 'tactica-perdida'].includes(j.causa) ? ['no ganaba nada'] : []), out = [escenaMal(j, etiqueta), ...ops.map((o, k) => escenaBuena(j, o, k, dichas))], u = out[out.length - 1];
-  if (!maximo || out.length === 1) u.golpes.push({ voz: j.consejo, cam: 'general' }); return out;
+/* sinConsejo: el mismo consejo ya se ha dado antes en este vídeo */
+function escenasError(j, etiqueta, sinConsejo) {
+  const ops = buenasDe(j).slice(0, 3), dichas = new Set(['mate-perdido', 'captura-perdida', 'tactica-perdida'].includes(j.causa) ? ['no ganaba nada'] : []), out = [escenaMal(j, etiqueta), ...ops.map((o, k) => escenaBuena(j, o, k, dichas))], u = out[out.length - 1];
+  if (!sinConsejo || out.length === 1) u.golpes.push({ voz: j.consejo, cam: 'general' }); return out;
 }
 /* Lo mismo en una línea por opción, para la lista de errores: [{ san, idea }] */
 function resumenOpciones(j) { const pos = new M.Pos(j.fen); return buenasDe(j).map(o => { const id = ideasDe(j, o)[0]; return { san: P.sanES(M.san(pos, M.parseUci(pos, o.uci))), idea: o.mate > 0 ? `mate en ${o.mate}` : id ? id.que : '' }; }); }
@@ -133,7 +133,8 @@ function guionPartida(an, lado, opc) {
   const datos = [[`Precisión ${mi.precision}%`, 'Cuanto más cerca de 100, mejor'], [pl(mi.grave, 'error grave', 'errores graves'), mi.error ? `y ${pl(mi.error, 'error', 'errores')} más` : 'Los que más cuentan']]; if (o.elo) datos.push([`Tu Elo: ${o.elo}`, 'En partidas rápidas']);
   E.push({ truco: 'TU PARTIDA', titulo: `Contra ${rival}`, desde: ultimo ? ultimo.fenDespues : an.partida.fen0, golpes: [{ voz: `Vamos a ver tu partida contra ${rival}. *Precisión: ${mi.precision} por ciento. *${mayus(pl(mi.grave, 'error grave', 'errores graves'))}${mi.error ? ` y ${pl(mi.error, 'error', 'errores')} más` : ''}.`, lista: datos.slice(0, 2), cam: 'general' }] });
   if (!js.length) E.push({ truco: '¡MUY BIEN!', titulo: 'Sin errores importantes', tono: 'v', desde: an.partida.fen0, golpes: [{ voz: 'No he encontrado errores importantes. Muy bien jugado.', cam: 'general' }] });
-  js.forEach((j, k) => { const antes = j.i && an.partida.ucis[j.i - 1]; E.push(...escenasError(Object.assign({ previa: antes }, j), js.length > 1 ? `ERROR ${k + 1} DE ${js.length}` : '', 2)); });
+  const dados = new Set();   // 0.72.0: más errores, todas las buenas y el consejo de cada fallo (Juan los quiere largos y bien explicados, hasta 10 minutos)
+  js.forEach((j, k) => { const antes = j.i && an.partida.ucis[j.i - 1]; E.push(...escenasError(Object.assign({ previa: antes }, j), js.length > 1 ? `ERROR ${k + 1} DE ${js.length}` : '', dados.has(j.causa))); dados.add(j.causa); });
   const top = Object.entries(mi.causas).sort((a, b) => (a[0] === 'posicion') - (b[0] === 'posicion') || b[1] - a[1])[0];
   if (top) { const v = rep[top[0]] || 0, r = v >= 2 && nHist >= 2; E.push({ truco: r ? 'SE REPITE' : 'PARA LA PRÓXIMA', titulo: 'Guárdate esto', desde: E[E.length - 1].desde, golpes: [{ voz: `*Lo que más te ha costado: ${P.CAUSA_TXT[top[0]]}.${r ? ` Te ha pasado en ${v} de tus últimas ${nHist} partidas.` : ''} *${P.CONSEJO[top[0]]}`, lista: [['Tu fallo', mayus(P.CAUSA_TXT[top[0]])], ['El truco', FIJATE[top[0]]]], cam: 'general' }] }); }
   return cerrar(E, lado, `Contra ${rival}`);

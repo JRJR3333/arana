@@ -2,11 +2,11 @@
      deGuion(guion, piper)    el vídeo se hace en el propio aparato (los errores de Juan). Empieza con la primera frase de voz y el resto
                               se va haciendo mientras se ve: los tiempos de lo que falta se calculan y se afinan al llegar su voz.
      deClase(clase, audio)    un vídeo publicado (.json y .m4a de clases/ o teoria/): el dibujo sigue al <audio>, que se va descargando.
-   Sin voz 1, habla la del móvil, frase a frase. */
+   Sin la voz del profesor, habla la del móvil, frase a frase. */
 (function (root) {
 'use strict';
 const AQUI = document.currentScript.src.replace(/[^/]*$/, ''), COLCHON = 1.2;   // segundos que tiene que haber hechos para seguir tras una espera
-const recortar = p => { let a = 0, z = p.length; while (a < z && Math.abs(p[a]) < .006) a++; while (z > a && Math.abs(p[z - 1]) < .006) z--; return p.subarray(Math.max(0, a - 480), Math.min(p.length, z + 480)); };
+const recortar = p => { let a = 0, z = p.length; while (a < z && Math.abs(p[a]) < .006) a++; while (z > a && Math.abs(p[z - 1]) < .006) z--; return p.subarray(Math.max(0, a - 1200), Math.min(p.length, z + 1200)); };
 const calcula = x => Math.max(.7, x.length / 14.5);   // lo que dura una frase mientras no está hecha
 let tresD = null; const traer3D = () => tresD || (tresD = import(AQUI + 'clase3d.js').catch(e => { tresD = null; throw e; }));
 
@@ -41,7 +41,7 @@ function Reproductor3D(canvas, avisa) {   // avisa(qué): 'pinta' en cada fotogr
     V.sonidos.forEach((s, i) => { const k = 's' + i; if (V.puestos.has(k) || s.t >= fin || s.t < n - .05) return; V.puestos.add(k); suena(V.ef[s.k] || (V.ef[s.k] = aBuffer(ef[s.k], S.SR)), t0 + s.t, 0, .55); });
     if (!V.puestos.has('m')) { V.puestos.add('m'); V.mus.gain.setValueAtTime(.2, ac.currentTime); suena(V.musica, 0, n % V.musica.duration, 1, V.mus, true); }
   }
-  function decirSistema() {   // sin voz 1
+  function decirSistema() {   // sin la voz del profesor
     if (!V || V.piper || !conVoz || sinVozSistema || !root.speechSynthesis) return; let k = -1; V.audios.forEach((a, i) => { if (t >= a.t) k = i; }); if (k <= dicha) return; dicha = k;
     const u = new SpeechSynthesisUtterance(V.audios[k].archivo), v = speechSynthesis.getVoices().find(x => /^es[-_]ES/i.test(x.lang)); u.lang = 'es-ES'; u.rate = 1.1; if (v) u.voice = v; speechSynthesis.speak(u);
   }
@@ -69,7 +69,7 @@ function Reproductor3D(canvas, avisa) {   // avisa(qué): 'pinta' en cada fotogr
     // tiempos con lo que hay: lo hecho, exacto; lo demás, calculado
     const medir = N => { const r = G.cronometrar(N, x => ({ archivo: x, dur: hechas.has(x) ? hechas.get(x).dur : calcula(x) })), u = N[N.length - 1]; u.dur = +(r.total - u.t).toFixed(2); X.audios = r.audios; X.sonidos = r.sonidos; X.C.duracion = r.total; return N; };
     const alcance = () => { const gs = E.flatMap(e => e.golpes); let k = 0; while (k < gs.length && porGolpe[k].every(x => hechas.has(x))) k++; X.completo = k === gs.length; X.hasta = k ? gs[k - 1].t + gs[k - 1].dur : 0; };
-    const hacer = async x => { const p = recortar(await piper.pcm(x, 1.04)); let pico = .01; for (const y of p) pico = Math.max(pico, Math.abs(y)); hechas.set(x, { buf: aBuffer(p, piper.frecuencia), dur: p.length / piper.frecuencia, vol: .82 / pico }); };
+    const hacer = async x => { const p = recortar(await piper.pcm(x)); let pico = .01; for (const y of p) pico = Math.max(pico, Math.abs(y)); hechas.set(x, { buf: aBuffer(p, piper.frecuencia), dur: p.length / piper.frecuencia, vol: .82 / pico }); };
     if (!piper) for (const x of orden) hechas.set(x, { dur: calcula(x) });
     const trozo = async () => { for (const x of orden) if (!hechas.has(x)) { await hacer(x); return; } };   // las que ya estaban hechas salen al momento de la memoria de la voz
     const [{ Clase3D }] = await Promise.all([traer3D(), piper ? (async () => { for (const x of porGolpe[0]) if (!hechas.has(x)) await hacer(x); })() : null]); if (mi !== gen) return false;
@@ -116,6 +116,6 @@ function Reproductor3D(canvas, avisa) {   // avisa(qué): 'pinta' en cada fotogr
 }
 const S0 = () => { root.Sonido3D.bucle(); root.Sonido3D.efectos(); };
 /* Lo que se puede ir adelantando: el dibujo, y la voz de un guion (inicio: solo las primeras frases; con menos prisa que lo que se esté viendo) */
-Reproductor3D.adelantar = (guion, piper, inicio) => { traer3D().then(m => { if (m.calentar) m.calentar(); S0(); }).catch(() => {}); if (guion && piper && piper.enHilo) for (const x of root.Guion3D.frasesDe(root.Guion3D.construir(inicio ? Object.assign({}, guion, { escenas: [Object.assign({}, guion.escenas[0], { golpes: guion.escenas[0].golpes.slice(0, 1) })] }) : guion))) piper.pcm(x, 1.04, true); };
+Reproductor3D.adelantar = (guion, piper, inicio) => { traer3D().then(m => { if (m.calentar) m.calentar(); S0(); }).catch(() => {}); if (guion && piper && piper.enHilo) for (const x of root.Guion3D.frasesDe(root.Guion3D.construir(inicio ? Object.assign({}, guion, { escenas: [Object.assign({}, guion.escenas[0], { golpes: guion.escenas[0].golpes.slice(0, 1) })] }) : guion))) piper.pcm(x, 1, true); };
 root.Reproductor3D = Reproductor3D;
 })(self);

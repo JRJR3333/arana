@@ -1,15 +1,17 @@
-/* La voz de los vídeos del profesor (0.62.0, lo pidió Juan: «la voz 1 para todos los vídeos»).
-   Piper con la voz española carlfm (x-low, 16 kHz), todo en el aparato: piper_phonemize (espeak-ng) pasa el texto a fonemas
-   y onnxruntime-web hace la voz. La primera vez descarga unos 57 MB (luego los guarda sw.js y funciona sin internet).
-   Uso: const v = await VozPiper.cargar(base, progreso); const buf = await v.audio(texto, ctxAudio)  → AudioBuffer */
+/* La voz de los vídeos del profesor (0.72.0: la eligió Juan el 2026-12-23, «Mejor chico», para todos los vídeos; antes era Piper carlfm).
+   Supertonic 2, estilo 7 (un chico, con ritmo de TikTok), 44,1 kHz, todo en el aparato con onnxruntime-web.
+   La primera vez descarga unos 105 MB (luego los guarda sw.js y funciona sin internet). El ordenador usa los mismos archivos: ../clases/tres/voz.py
+   Uso: const v = await VozProfesor.cargar(base, progreso); const buf = await v.audio(texto, ctxAudio)  → AudioBuffer */
 (function (root) {
 'use strict';
+const ESTILO = 7, VELOCIDAD = 1, PASOS = 5;   // la del ordenador da 8 pasos; con 5 suena casi igual y no hace esperar
+const MODELOS = { duration_predictor: 1.5, text_encoder: 27.4, vector_estimator: 40.7, vocoder: 26 };   // y cuánto pesa cada uno, en MB
 let cargando = null;
 function script(src) {
   if (!root.document) { importScripts(src); return Promise.resolve(); }
   return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('No carga ' + src)); document.head.appendChild(s); });
 }
-// Descarga con progreso (para el modelo de 28 MB)
+// Descarga con progreso (para los modelos)
 async function bajar(url, prog) {
   const r = await fetch(url); if (!r.ok) throw new Error('No descarga la voz (' + r.status + ').');
   const total = +r.headers.get('content-length') || 0;
@@ -18,59 +20,54 @@ async function bajar(url, prog) {
   for (;;) { const { done, value } = await rd.read(); if (done) break; trozos.push(value); n += value.length; prog(n / total); }
   const out = new Uint8Array(n); let o = 0; for (const t of trozos) { out.set(t, o); o += t.length; } return out;
 }
-function Voz(ort, sesion, cfg, base) {
-  const cache = new Map();
-  // texto → ids de fonemas (piper_phonemize se crea en cada llamada: su main() solo corre una vez)
-  const fonemas = texto => new Promise((ok, no) => {
-    root.createPiperPhonemize({
-      print: d => { try { ok(JSON.parse(d).phoneme_ids); } catch (e) { no(e); } },
-      printErr: m => { if (!/^\s*$/.test(m)) console.warn('piper:', m); },
-      locateFile: u => base + u
-    }).then(m => m.callMain(['-l', cfg.espeak.voice, '--input', JSON.stringify([{ text: texto }]), '--espeak_data', '/espeak-ng-data'])).catch(no);
-  });
+function Voz(ort, S, cfg, indice, estilo) {
+  const cache = new Map(), T = ort.Tensor, F = (d, s) => new T('float32', d, s), HZ = cfg.ae.sample_rate, TROZO = cfg.ae.base_chunk_size * cfg.ttl.chunk_compress_factor, CANALES = cfg.ttl.latent_dim * cfg.ttl.chunk_compress_factor;
+  // texto → letras del modelo (sin fonemas: lee el español tal cual, con las tildes sueltas)
+  const letras = t => { t = t.normalize('NFKD').replace(/[«»“”"()\[\]_|/#*]/g, ' ').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/\s+([,.;:!?])/g, '$1').replace(/\s+/g, ' ').trim(); if (!/[.!?;:,]$/.test(t)) t += '.'; return BigInt64Array.from(`<es>${t}</es>`, c => BigInt(indice[c.charCodeAt(0)] ?? -1)).filter(x => x >= 0n); };
+  const normal = n => { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = Math.sqrt(-2 * Math.log(Math.max(1e-4, Math.random()))) * Math.cos(2 * Math.PI * Math.random()); return a; };
   const trozos = t => {
     const s = String(t).replace(/\s+/g, ' ').trim(); if (!s) return [];
     const fr = s.match(/[^.!?…:;]+[.!?…:;]*\s*/g) || [s], out = []; let cur = '';
     for (const f of fr) { if ((cur + f).length > 240 && cur) { out.push(cur.trim()); cur = ''; } cur += f; }
     if (cur.trim()) out.push(cur.trim()); return out;
   };
-  this.muestras = 0;
-  /* PCM (Float32Array, 16 kHz) de un texto; lo ya dicho se guarda */
+  const decir = async (texto, velocidad) => {
+    const l = letras(texto), n = l.length, text_ids = new T('int64', l, [1, n]), text_mask = F(new Float32Array(n).fill(1), [1, 1, n]);
+    const d = (await S.duration_predictor.run({ text_ids, style_dp: estilo.dp, text_mask })).duration.data[0] / velocidad, muestras = Math.floor(d * HZ), L = Math.ceil(muestras / TROZO);
+    const text_emb = (await S.text_encoder.run({ text_ids, style_ttl: estilo.ttl, text_mask })).text_emb, latent_mask = F(new Float32Array(L).fill(1), [1, 1, L]);
+    let x = F(normal(CANALES * L), [1, CANALES, L]);
+    for (let i = 0; i < PASOS; i++) x = (await S.vector_estimator.run({ noisy_latent: x, text_emb, style_ttl: estilo.ttl, latent_mask, text_mask, current_step: F(Float32Array.of(i), [1]), total_step: F(Float32Array.of(PASOS), [1]) })).denoised_latent;
+    return (await S.vocoder.run({ latent: x })).wav_tts.data.slice(0, muestras);
+  };
+  /* PCM (Float32Array, 44,1 kHz) de un texto; lo ya dicho se guarda */
   this.pcm = async (texto, velocidad) => {
     const k = (velocidad || 1) + '|' + texto; if (cache.has(k)) return cache.get(k);
     const partes = [];
-    for (const t of trozos(texto)) {
-      const ids = await fonemas(t);
-      const feeds = {
-        input: new ort.Tensor('int64', BigInt64Array.from(ids.map(BigInt)), [1, ids.length]),
-        input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(ids.length)])),
-        scales: new ort.Tensor('float32', Float32Array.from([cfg.inference.noise_scale, cfg.inference.length_scale / (velocidad || 1), cfg.inference.noise_w]))
-      };
-      if (Object.keys(cfg.speaker_id_map || {}).length) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([0n]));
-      const r = await sesion.run(feeds); partes.push(r.output.data);
-      partes.push(new Float32Array(Math.round(cfg.audio.sample_rate * 0.18)));   // un respiro entre frases
-    }
+    for (const t of trozos(texto)) partes.push(await decir(t, VELOCIDAD * (velocidad || 1)), new Float32Array(Math.round(HZ * .18)));   // un respiro entre frases
     const n = partes.reduce((a, p) => a + p.length, 0), pcm = new Float32Array(n); let o = 0;
     for (const p of partes) { pcm.set(p, o); o += p.length; }
     if (cache.size > 60) cache.delete(cache.keys().next().value);
     cache.set(k, pcm); return pcm;
   };
-  this.frecuencia = cfg.audio.sample_rate;
+  this.frecuencia = HZ;
   this.audio = async (texto, ctx, velocidad) => {
-    const pcm = await this.pcm(texto, velocidad), b = ctx.createBuffer(1, Math.max(1, pcm.length), cfg.audio.sample_rate);
+    const pcm = await this.pcm(texto, velocidad), b = ctx.createBuffer(1, Math.max(1, pcm.length), HZ);
     b.copyToChannel(pcm, 0); return b;
   };
 }
 /* base: carpeta con los archivos de la voz (terminada en «/»). progreso(0..1) mientras descarga */
 async function cargarAqui(base, progreso) {
   if (!root.ort) await script(base + 'ort.wasm.min.js');
-  if (!root.createPiperPhonemize) await script(base + 'piper_phonemize.js');
-  const ort = root.ort;
+  const ort = root.ort, S = {}, total = Object.values(MODELOS).reduce((a, b) => a + b, 0); let antes = 0;
   ort.env.wasm.wasmPaths = base; ort.env.wasm.numThreads = 1;   // GitHub Pages no da las cabeceras para varios hilos
-  const cfg = await (await fetch(base + 'es-carlfm-x-low.onnx.json')).json();
-  const modelo = await bajar(base + 'es-carlfm-x-low.onnx', progreso);
-  const sesion = await ort.InferenceSession.create(modelo, { executionProviders: ['wasm'] });
-  return new Voz(ort, sesion, cfg, base);
+  const [cfg, indice, voces] = await Promise.all([bajar(base + 'tts.json').then(x => JSON.parse(new TextDecoder().decode(x))), bajar(base + 'unicode_indexer.bin').then(x => new Int32Array(x.buffer)), bajar(base + 'voice.bin')]);
+  // voice.bin: seis enteros de 64 bits (voces, 50, 256, voces, 8, 16) y los números de todas las voces
+  const cab = new DataView(voces.buffer), [n, a, b, , c, d] = [0, 1, 2, 3, 4, 5].map(i => cab.getInt32(i * 8, true)), nums = new Float32Array(voces.buffer, 48), tt = a * b, dp = c * d;
+  const estilo = { ttl: new ort.Tensor('float32', nums.slice(ESTILO * tt, (ESTILO + 1) * tt), [1, a, b]), dp: new ort.Tensor('float32', nums.slice(n * tt + ESTILO * dp, n * tt + (ESTILO + 1) * dp), [1, c, d]) };
+  for (const [k, peso] of Object.entries(MODELOS)) {   // de uno en uno: menos memoria a la vez
+    S[k] = await ort.InferenceSession.create(await bajar(base + k + '.int8.onnx', progreso && (f => progreso((antes + f * peso) / total))), { executionProviders: ['wasm'] }); antes += peso;
+  }
+  return new Voz(ort, S, cfg, indice, estilo);
 }
 /* La misma voz, en un hilo aparte (obrero.js). pcm(texto, velocidad, luego): lo que va con «luego» espera a lo que se está viendo */
 function VozEnHilo(w, frecuencia) {
@@ -103,5 +100,5 @@ function cargar(base, progreso) {
   cargando.then(() => avisan.clear(), () => { avisan.clear(); cargando = null; });
   return cargando;
 }
-root.VozPiper = { cargar, cargarAqui };
+root.VozProfesor = { cargar, cargarAqui };
 })(typeof self !== 'undefined' ? self : this);

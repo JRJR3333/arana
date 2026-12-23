@@ -103,18 +103,18 @@ function Reproductor(canvas) {
   const bucle = () => { if (!vivo) return; pintar(); raf = requestAnimationFrame(bucle); };
   bucle();
   const dormir = ms => new Promise(ok => setTimeout(ok, ms));
-  /* 0.62.0: la voz 1 (Piper carlfm, voz/voz.js). Suena por Web Audio y entra también en el vídeo grabado.
+  /* 0.62.0: la voz del profesor (voz/voz.js). Suena por Web Audio y entra también en el vídeo grabado.
      Si no carga, la voz del sistema (speechSynthesis), como antes. */
-  let ac = null, destino = null, sonando = null, piper = null, piperFallo = false;
+  let ac = null, destino = null, sonando = null, piper = null, vozFallo = false;
   const audioCtx = () => { if (!ac) { const A = root.AudioContext || root.webkitAudioContext; if (A) { ac = new A(); destino = ac.createMediaStreamDestination ? ac.createMediaStreamDestination() : null; } } if (ac && ac.state === 'suspended') ac.resume(); return ac; };
   this.prepararVoz = async (base, progreso) => {
     audioCtx();
-    if (piper || piperFallo || !root.VozPiper) return !!piper;
-    try { piper = await root.VozPiper.cargar(base, progreso); } catch (e) { piperFallo = true; console.warn('voz 1:', e && e.message); }
+    if (piper || vozFallo || !root.VozProfesor) return !!piper;
+    try { piper = await root.VozProfesor.cargar(base, progreso); } catch (e) { vozFallo = true; console.warn('voz 1:', e && e.message); }
     return !!piper;
   };
-  this.tieneVoz1 = () => !!piper;
-  const hablarPiper = (txt, mi) => new Promise(async ok => {
+  this.tieneVoz = () => !!piper;
+  const hablarVoz = (txt, mi) => new Promise(async ok => {
     try {
       const c = audioCtx(), b = await piper.audio(hablable(txt), c);
       if (mi !== gen) return ok();
@@ -126,7 +126,7 @@ function Reproductor(canvas) {
   const hablar = (txt, g) => new Promise(ok => {
     est.sub = txt;
     const min = Math.max(1600, String(txt).split(/\s+/).length * 380);
-    if (voz && piper) return hablarPiper(txt, gen).then(ok);
+    if (voz && piper) return hablarVoz(txt, gen).then(ok);
     if (!voz || !root.speechSynthesis) return setTimeout(ok, min);
     try {
       const u = new SpeechSynthesisUtterance(String(txt).replace(/(\d+)…/g, '$1, las negras,').replace(/#/g, ' mate').replace(/\+/g, ' jaque'));
@@ -175,7 +175,7 @@ function Reproductor(canvas) {
     if (!canvas.captureStream || !root.MediaRecorder) return null;
     const tipos = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'], tipo = tipos.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
     const flujo = canvas.captureStream(30);
-    if (piper && voz && destino) destino.stream.getAudioTracks().forEach(t => flujo.addTrack(t));   // la voz 1 dentro del vídeo
+    if (piper && voz && destino) destino.stream.getAudioTracks().forEach(t => flujo.addTrack(t));   // la voz dentro del vídeo
     const tiposA = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     const tipo2 = flujo.getAudioTracks().length ? tiposA.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || tipo : tipo;
     const rec = new MediaRecorder(flujo, tipo2 ? { mimeType: tipo2 } : {}), trozos = [];

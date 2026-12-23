@@ -1,6 +1,6 @@
 // Hace los vídeos de la teoría: node ajedrez/teoria/hacer.js [tema…] [--prueba --fotos 3,12.5 carpeta]
 // Sin temas, hace los que faltan. Escribe teoria/<tema>.json y teoria/<tema>.m4a (el dibujo se hace en el aparato, con clases/tres/clase3d.js).
-// Usa la misma voz y los mismos sonidos que las clases (ver ../clases/hacer.js: necesita piper-tts y ffmpeg).
+// Usa la misma voz y los mismos sonidos que las clases (ver ../clases/hacer.js: necesita sherpa-onnx y ffmpeg).
 'use strict';
 const fs = require('fs'), path = require('path'), M = require('../motor.js'), T = require('./temas.js'), { voz, dur } = require('../clases/hacer.js'), { hacer } = require('../clases/tres/hacer3d.js');
 (async () => {

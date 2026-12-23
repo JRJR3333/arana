@@ -4,12 +4,8 @@
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), { execFileSync, spawn } = require('child_process');
 const DIR = path.join(__dirname, '..'), { construir, cronometrar, frasesDe } = require('./guion.js');
 const FPS = 30;
-const PIPER = `import sys, json, wave
-try: from piper_tts import PiperVoice, SynthesisConfig
-except ImportError: from piper import PiperVoice, SynthesisConfig
-v = PiperVoice.load(sys.argv[1]); c = SynthesisConfig(length_scale=0.96)
-for x in json.load(sys.stdin):
-    with wave.open(x['crudo'], 'wb') as w: v.synthesize_wav(x['txt'], w, syn_config=c)`;
+/* La voz: lista [{txt, crudo: salida.wav}], todas de una vez (el modelo solo se carga una vez). Necesita python3 con sherpa-onnx */
+const decirTodo = (lista, carpeta) => execFileSync('python3', [path.join(__dirname, 'voz.py'), carpeta], { input: JSON.stringify(lista), stdio: ['pipe', 'ignore', 'inherit'] });
 /* suelto: un vídeo que no es una clase (partida.js); no escribe nada en clases/. carpeta: dónde se escribe (la teoría, en teoria/) */
 async function hacer(F, resto, { voz, dur, suelto, carpeta }) {
   const nn = String(F.n).padStart(2, '0'), E = construir(F), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clase3d-')), modelo = voz(); let k = 0;
@@ -17,7 +13,7 @@ async function hacer(F, resto, { voz, dur, suelto, carpeta }) {
   const prueba = resto.includes('--prueba'), hechos = {};
   if (!prueba) {   // todas las frases de una vez: el modelo de voz solo se carga una vez
     const lista = frasesDe(E).map(txt => ({ txt, crudo: path.join(tmp, `c${k}.wav`), w: path.join(tmp, `v${k++}.wav`) }));
-    execFileSync('python3', ['-c', PIPER, modelo], { input: JSON.stringify(lista), stdio: ['pipe', 'ignore', 'inherit'] });
+    decirTodo(lista, modelo);
     const sil = 'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03';
     for (const x of lista) { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', x.crudo, '-af', `${sil},areverse,${sil},areverse`, x.w]); hechos[x.txt] = { archivo: x.w, dur: dur(x.w) }; }
   }
@@ -49,4 +45,4 @@ async function grabar(C, { salida, m4a, tmp, tiempos, carpeta }) {
     const l = path.join(tmp, 'partes.txt'); fs.writeFileSync(l, partes.map(p => `file '${p}'`).join('\n')); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', l, '-i', m4a, '-c:v', 'copy', '-c:a', 'copy', '-movflags', '+faststart', salida]);
   } finally { srv.close(); }
 }
-module.exports = { construir, cronometrar, hacer, grabar };
+module.exports = { construir, cronometrar, hacer, grabar, decirTodo };
