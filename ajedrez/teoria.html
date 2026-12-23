@@ -62,8 +62,6 @@ h2{font-size:20px; margin:24px 0 2px} h2:first-child{margin-top:8px}
 .mapa span{font-size:14px; color:var(--muted)}
 .mapa em{font-style:normal; font-size:14px; min-width:76px; text-align:right}
 .mapa em.mejor{color:var(--red)} .mapa em.normal{color:var(--amber)} .mapa em.floja{color:var(--green)}
-#pVideo{text-align:center}
-#cv{display:block; width:auto; max-width:100%; height:calc(100dvh - 300px); min-height:360px; aspect-ratio:9/16; margin:0 auto; border-radius:12px; object-fit:contain; touch-action:manipulation; background:#0e131d}
 </style>
 </head>
 <body>
@@ -76,13 +74,8 @@ h2{font-size:20px; margin:24px 0 2px} h2:first-child{margin-top:8px}
   <div id="ficha" hidden>
     <div class="barra"><button class="ib" id="volver" aria-label="Volver a la lista de temas">‹</button><h1 id="fTit"></h1></div>
     <div class="modos" id="modos" role="group" aria-label="Cómo verlo">
-      <button data-m="video">Vídeo</button><button data-m="pasos">Paso a paso</button><button data-m="mapa">Mapa</button><button data-m="practica">Practicar</button>
+      <button data-m="video" aria-haspopup="dialog">▶ Vídeo</button><button data-m="pasos">Paso a paso</button><button data-m="mapa">Mapa</button><button data-m="practica">Practicar</button>
     </div>
-    <section id="pVideo" hidden>
-      <canvas id="cv" width="1080" height="1920" aria-label="Vídeo del tema: toque para pausar o seguir"></canvas>
-      <p class="nota" id="vNota" role="status" style="margin-top:8px"></p>
-      <div class="fila"><button class="btn" id="vAtras" aria-label="Escena anterior">⏮</button><button class="btn si" id="vPlay">Pausa</button><button class="btn" id="vSig" aria-label="Escena siguiente">⏭</button></div>
-    </section>
     <section id="pTablero" hidden>
       <div class="ejs" id="ejs" role="group" aria-label="Ejercicios"></div>
       <div id="tablero"></div>
@@ -95,13 +88,15 @@ h2{font-size:20px; margin:24px 0 2px} h2:first-child{margin-top:8px}
     <div class="fila" id="enlaces"></div>
   </div>
 </main>
-<audio id="voz" preload="none" playsinline></audio>
 <script src="piezas.js"></script>
 <script src="motor.js"></script>
 <script src="profesor.js"></script>
 <script src="partidas.js"></script>
 <script src="leccion.js"></script>
 <script src="clases/tres/guion.js"></script>
+<script src="clases/tres/sonido.js"></script>
+<script src="clases/tres/reproductor.js"></script>
+<script src="visor.js"></script>
 <script src="teoria/temas.js"></script>
 <script src="teoria/tablero.js"></script>
 <script>
@@ -153,7 +148,7 @@ const tab = new TableroVivo($('#tablero'), { alMover: u => ejercicio.jugada(u) }
 const hayVideo = t => !!t.escenas && !(t.videoClase && clases && clases.includes(t.clase));   // videoClase: su vídeo es esa clase, en cuanto esté publicada
 async function abrir(id, m) {
   const t = T.TEMAS.find(x => x.id === id); if (!t) return;
-  if (!tema) { arriba = scrollY; history.pushState({ tema: id }, ''); } tema = t;
+  if (!tema) { arriba = scrollY; history.pushState({ tema: id }, ''); } tema = t; $('#pTablero').hidden = true;
   $('#indice').hidden = true; $('#ficha').hidden = false; scrollTo(0, 0);
   $('#fTit').innerHTML = `${esc(t.titulo)}<small>${esc(t.nombre)}</small>`;
   $('#modos [data-m=video]').hidden = !hayVideo(t); $('#modos [data-m=pasos]').hidden = !t.escenas; $('#modos [data-m=mapa]').hidden = !t.mapa; $('#modos').hidden = !t.escenas;
@@ -161,15 +156,19 @@ async function abrir(id, m) {
   $('#enlaces').querySelectorAll('a').forEach(a => { a.href = enlace(a.dataset.ir, a.dataset.q); a.style.cssText = 'display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;color:' + (a.classList.contains('vid') ? '#1d0312' : 'inherit'); });
   poner(m && (m !== 'video' || hayVideo(t)) && (m === 'practica' || (m === 'mapa' ? t.mapa : t.escenas)) ? m : t.escenas ? 'pasos' : 'practica');
 }
-function cerrarFicha() { turno++; video.cerrar(); tema = null; $('#ficha').hidden = true; $('#indice').hidden = false; lista(); scrollTo(0, arriba); }
+function cerrarFicha() { turno++; Visor.cerrar(); tema = null; $('#ficha').hidden = true; $('#indice').hidden = false; lista(); scrollTo(0, arriba); }
 $('#volver').onclick = () => { if (history.state && history.state.tema) history.back(); else cerrarFicha(); };
-addEventListener('popstate', () => { if (tema) cerrarFicha(); });
+addEventListener('popstate', () => {
+  if (tema && Visor.estado()) { Visor.cerrar(); history.pushState({ tema: tema.id }, ''); return; }   // «atrás» con el vídeo abierto: solo cierra el vídeo
+  if (tema) cerrarFicha();
+});
 function poner(m) {
-  modo = m; turno++; if (m !== 'video') video.cerrar();
-  document.querySelectorAll('#modos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
-  $('#pVideo').hidden = m !== 'video'; $('#pTablero').hidden = m === 'video'; $('#ejs').hidden = $('#bPrac').hidden = m !== 'practica'; $('#bPasos').hidden = m !== 'pasos'; $('#tRes').hidden = true; $('#tMapa').hidden = m !== 'mapa';
+  if (m === 'video') { if (!modo || $('#pTablero').hidden) poner('pasos'); verVideo(); return; }   // el vídeo va encima: al cerrarlo, la ficha sigue donde estaba
+  modo = m; turno++; $('#pTablero').hidden = false;
+  document.querySelectorAll('#modos button').forEach(b => { if (b.dataset.m !== 'video') b.setAttribute('aria-pressed', b.dataset.m === m); });
+  $('#ejs').hidden = $('#bPrac').hidden = m !== 'practica'; $('#bPasos').hidden = m !== 'pasos'; $('#tRes').hidden = true; $('#tMapa').hidden = m !== 'mapa';
   tab.girar(tema.yo === 1);
-  if (m === 'video') video.abrir(tema.id); else if (m === 'pasos') pasos.empezar(); else if (m === 'mapa') mapa.empezar(); else ejercicio.empezar(Math.max(0, tema.practicas.findIndex((_, i) => !hechoDe(tema.id).ok.includes(i))));
+  if (m === 'pasos') pasos.empezar(); else if (m === 'mapa') mapa.empezar(); else ejercicio.empezar(Math.max(0, tema.practicas.findIndex((_, i) => !hechoDe(tema.id).ok.includes(i))));
 }
 document.querySelectorAll('#modos button').forEach(b => { b.onclick = () => poner(b.dataset.m); });
 function decir(tit, txt, fij, tono, clase) { $('#tTit').innerHTML = tit; $('#tTxt').textContent = txt; $('#tTxt').className = 'dice' + (clase ? ' ' + clase : ''); $('#tFij').textContent = fij || ''; }
@@ -283,36 +282,18 @@ $('#eOtra').onclick = () => ejercicio.empezar(ejercicio.i);
 $('#ePista').onclick = () => ejercicio.pista();
 $('#eSig').onclick = () => { const s = ejercicio.siguiente(); if (!s) return; if (s[0] === tema) ejercicio.empezar(s[1]); else abrir(s[0].id); };
 
-/* ───── El vídeo en 3D: el lienzo sigue al audio; si el audio falla, al reloj ───── */
-const au = $('#voz'), cv = $('#cv');
-const video = {
-  v: null, parado: true, mudo: false, reloj: 0, antes: 0, raf: 0, ped: 0,
-  ahora() { return this.mudo ? this.reloj : au.currentTime; },
-  async abrir(id) {
-    this.cerrar(); const mi = ++this.ped; this.mudo = false; $('#vNota').textContent = 'Preparando el vídeo…';
-    au.onerror = () => { if (mi === this.ped) { this.reloj = au.currentTime || 0; this.mudo = true; } };
-    au.src = `teoria/${id}.m4a`; au.play().then(() => { if (this.parado) au.pause(); }).catch(() => {});   // se pide dentro del toque: Safari solo deja sonar así
-    try {
-      const [C, { Clase3D }] = await Promise.all([fetch(`teoria/${id}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }), import('./clases/tres/clase3d.js')]); if (mi !== this.ped) return;
-      this.v = Clase3D(cv, C); this.v.draw(0); $('#vNota').textContent = ''; const listo = () => { if (mi !== this.ped) return; if (this.v.listo()) { this.ir(0); this.seguir(); } else setTimeout(listo, 50); }; listo();
-    } catch (e) { console.warn('vídeo 3D:', e && e.message); if (mi === this.ped) { au.pause(); $('#vNota').textContent = 'No he podido abrir el vídeo. Pruebe con «Paso a paso», que cuenta lo mismo.'; } }
-  },
-  ir(t) { t = Math.max(0, Math.min(t, this.v.TOTAL - .05)); if (this.mudo) this.reloj = t; else try { au.currentTime = t; } catch (e) {} this.v.draw(t); },
-  seguir() { if (this.ahora() >= this.v.TOTAL - .1) this.ir(0); this.parado = false; $('#vPlay').textContent = 'Pausa'; if (!this.mudo) au.play().catch(() => { if (!this.mudo) this.pausa(); }); this.antes = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(t => this.bucle(t)); },
-  bucle(ts) { if (this.parado || !this.v) return; if (this.mudo) this.reloj += Math.max(0, Math.min(.1, (ts - this.antes) / 1000)); this.antes = ts; const t = this.ahora(); this.v.draw(Math.min(t, this.v.TOTAL)); if (t >= this.v.TOTAL - .08 || (!this.mudo && au.ended)) { this.pausa(); apuntar(tema.id, x => { x.visto = 1; }); $('#vNota').textContent = 'Ahora, a practicarlo.'; return; } this.raf = requestAnimationFrame(t => this.bucle(t)); },
-  pausa() { this.parado = true; au.pause(); cancelAnimationFrame(this.raf); $('#vPlay').textContent = 'Seguir'; },
-  escena(d) { if (!this.v) return; const t = this.ahora(), E = this.v.escenas, i = Math.max(0, E.findIndex(e => t >= e.t && t < e.t + e.dur)); this.ir(E[Math.max(0, Math.min(E.length - 1, d < 0 ? (t - E[i].t > 1.5 ? i : i - 1) : i + 1))].t); },
-  cerrar() { this.ped++; this.pausa(); if (this.v) { if (this.v.cerrar) this.v.cerrar(); this.v = null; } au.onerror = null; au.removeAttribute('src'); }
+/* ───── El vídeo en 3D, en el reproductor del profesor (visor.js), encima de la ficha ───── */
+const verVideo = () => {
+  const t = tema, visto = () => apuntar(t.id, x => { x.visto = 1; });
+  Visor.abrir({ titulo: t.titulo, nombre: `teoria ${t.titulo}`, json: `teoria/${t.id}.json`, audio: `teoria/${t.id}.m4a`, alAcabar: visto, alCerrar: v => { if (v > .8) visto(); } });
 };
-$('#vPlay').onclick = cv.onclick = () => { if (video.v) video.parado ? video.seguir() : video.pausa(); };
-$('#vAtras').onclick = () => video.escena(-1); $('#vSig').onclick = () => video.escena(1);
-document.addEventListener('visibilitychange', () => { if (document.hidden && video.v) video.pausa(); });
 
 lista(); [150, 600].forEach(t => setTimeout(minis, t));   // las piezas son imágenes: se repinta cuando han cargado
 fetch('clases/indice.json', { cache: 'no-cache' }).then(r => r.json()).then(ix => { clases = ix.map(c => c.n); }).catch(() => {}).then(() => { if (Q.get('t')) abrir(Q.get('t'), Q.get('m')); });
 // los 60 últimos análisis de sus partidas, para recomendarle un tema
 self.Partidas.analisis().then(a => { analisis = (a || []).filter(e => e && !e.vacia).sort((x, y) => (y.jugada || 0) - (x.jugada || 0)).slice(0, 60); if (analisis.length && !tema) lista(); }).catch(() => {});
-window.__teoria = { abrir, poner, tab, ejercicio, pasos, mapa, video };
+setTimeout(() => Reproductor3D.adelantar(), 1000);   // la gráfica, lista para el primer vídeo
+window.__teoria = { abrir, poner, tab, ejercicio, pasos, mapa, verVideo };
 </script>
 </body>
 </html>
