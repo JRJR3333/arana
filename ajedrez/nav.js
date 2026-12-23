@@ -5,7 +5,8 @@
 'use strict';
 const SECCIONES = [
   { id: 'partidas', txt: 'Partidas', url: 'profesor.html' },
-  { id: 'clases', txt: 'Clases', url: 'clases.html' }
+  { id: 'clases', txt: 'Clases', url: 'clases.html' },
+  { id: 'teoria', txt: 'Teoría', url: 'teoria.html' }
 ];
 const aqui = document.currentScript.dataset.aqui, q = new URLSearchParams(location.search), pasa = new URLSearchParams();
 for (const k of ['plat', 'app']) if (q.get(k)) pasa.set(k, q.get(k));   // en qué aparato está: se conserva al cambiar de sección

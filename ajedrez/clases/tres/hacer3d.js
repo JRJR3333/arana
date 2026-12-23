@@ -10,8 +10,8 @@ except ImportError: from piper import PiperVoice, SynthesisConfig
 v = PiperVoice.load(sys.argv[1]); c = SynthesisConfig(length_scale=0.96)
 for x in json.load(sys.stdin):
     with wave.open(x['crudo'], 'wb') as w: v.synthesize_wav(x['txt'], w, syn_config=c)`;
-/* suelto: un vídeo que no es una clase (partida.js); no escribe nada en clases/ */
-async function hacer(F, resto, { voz, dur, suelto }) {
+/* suelto: un vídeo que no es una clase (partida.js); no escribe nada en clases/. carpeta: dónde se escribe (la teoría, en teoria/) */
+async function hacer(F, resto, { voz, dur, suelto, carpeta }) {
   const nn = String(F.n).padStart(2, '0'), E = construir(F), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clase3d-')), modelo = voz(); let k = 0;
   // --prueba: sin voz, con duraciones calculadas, para ver los dibujos al momento
   const prueba = resto.includes('--prueba'), hechos = {};
@@ -27,8 +27,8 @@ async function hacer(F, resto, { voz, dur, suelto }) {
   const iv = resto.indexOf('--video'), fotos = resto.indexOf('--fotos');
   if (fotos >= 0) await grabar(C, { tiempos: resto[fotos + 1].split(',').map(Number), carpeta: resto[fotos + 2] });
   if (prueba) { fs.writeFileSync(path.join(os.tmpdir(), `clase${nn}-prueba.json`), JSON.stringify(C)); console.log(`Prueba: ${E.length} escenas, unos ${total} s`); fs.rmSync(tmp, { recursive: true, force: true }); return null; }
-  const m4a = path.join(suelto ? tmp : DIR, nn + '.m4a'); require('./sonido.js').mezclar({ audios, sonidos, total, tmp, salida: m4a, musica: F.musica !== false });
-  if (!suelto) fs.writeFileSync(path.join(DIR, nn + '.json'), JSON.stringify(C));
+  const m4a = path.join(suelto ? tmp : carpeta || DIR, nn + '.m4a'); require('./sonido.js').mezclar({ audios, sonidos, total, tmp, salida: m4a, musica: F.musica !== false });
+  if (!suelto) fs.writeFileSync(path.join(carpeta || DIR, nn + '.json'), JSON.stringify(C));
   if (iv >= 0) { await grabar(C, { salida: path.resolve(resto[iv + 1]), m4a, tmp }); console.log('Vídeo:', resto[iv + 1]); }
   fs.rmSync(tmp, { recursive: true, force: true }); return C;
 }
