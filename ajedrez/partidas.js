@@ -46,7 +46,7 @@ async function pedir(s, metodo, clave) {
 const tag = (pgn, k) => (new RegExp('\\[' + k + ' "([^"]*)"\\]').exec(pgn) || ['', ''])[1];
 const nombreAp = u => decodeURIComponent(String(u || '').split('/').pop() || '').replace(/-?\d+\..*$/, '').replace(/-/g, ' ').trim();
 function deChessCom(g, usuario) {
-  const w = g.white || {}, b = g.black || {}, res = tag(g.pgn, 'Result') || (w.result === 'win' ? '1-0' : b.result === 'win' ? '0-1' : '1/2-1/2');
+  const w = g.white || {}, b = g.black || {}, res = w.result === 'win' ? '1-0' : b.result === 'win' ? '0-1' : w.result ? '1/2-1/2' : tag(g.pgn, 'Result') || '*';
   return { url: g.url, usuario, fin: g.end_time, ritmo: g.time_class, blancas: w.username || '?', negras: b.username || '?', eloB: w.rating || 0, eloN: b.rating || 0,
     res, eco: tag(g.pgn, 'ECO'), apertura: nombreAp(g.eco || tag(g.pgn, 'ECOUrl')), link: tag(g.pgn, 'Link') || g.url,
     lado: String(w.username).toLowerCase() === usuario ? 0 : 1 };
@@ -77,7 +77,8 @@ async function traer(u, { desde = 0, avisa, para, fetch: f, pausa = 1500 }) {
   for (let i = 0; i < faltan.length; i++) {
     if (para && para()) { completo = false; break; }
     if (i) await pausaMs(pausa);
-    const gs = ((await baja(faltan[i])).games || []).filter(g => g.rules === 'chess' && g.pgn && g.url), ps = gs.map(g => deChessCom(g, u));
+    const gs = ((await baja(faltan[i])).games || []).filter(g => g.rules === 'chess' && g.pgn && g.url && (g.white || {}).result !== 'aborted')   // las anuladas no cuentan
+      , ps = gs.map(g => deChessCom(g, u));
     nuevas += ps.filter(p => !ya.has(p.url)).length;
     // un mes está cerrado dos días después de acabar (por la hora de cada país y las que acaban tarde)
     if (finMes(faltan[i]) + 2 * DIA < ahoraS()) est.meses[faltan[i]] = 1;

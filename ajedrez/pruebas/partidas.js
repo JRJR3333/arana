@@ -3,7 +3,7 @@ const D = require('../partidas.js');
 const fallo = m => { console.log('FALLO:', m); process.exit(1); };
 const hoy = Math.floor(Date.now() / 1000), d = new Date(), base = 'https://api.chess.com/pub/player/yo/games';
 const mes = k => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - k, 1)); return `${base}/${x.getUTCFullYear()}/${String(x.getUTCMonth() + 1).padStart(2, '0')}`; };
-const partida = (id, fin, blancas, res, eco) => ({ url: 'u' + id, rules: 'chess', time_class: 'rapid', end_time: fin, white: { username: blancas ? 'Yo' : 'Otro', rating: 1476 }, black: { username: blancas ? 'Otro' : 'Yo', rating: 1400 },
+const partida = (id, fin, blancas, res, eco) => ({ url: 'u' + id, rules: 'chess', time_class: 'rapid', end_time: fin, white: { username: blancas ? 'Yo' : 'Otro', rating: 1476, result: res === '1-0' ? 'win' : res === '0-1' ? 'resigned' : 'agreed' }, black: { username: blancas ? 'Otro' : 'Yo', rating: 1400, result: res === '0-1' ? 'win' : res === '1-0' ? 'resigned' : 'agreed' },
   eco: 'https://www.chess.com/openings/' + eco, pgn: `[Result "${res}"]\n[ECO "C45"]\n[Link "https://x/${id}"]\n\n1. e4 e5 ${res}` });
 const M = {}; M[mes(0)] = [partida(1, hoy - 60, true, '1-0', 'Scotch-Game-Classical-Variation-5.Nxc6-bxc6'), Object.assign(partida(9, hoy, true, '1-0', 'x'), { rules: 'chess960' })];
 M[mes(4)] = [partida(2, hoy - 120 * 86400, false, '1-0', 'Caro-Kann-Defense-Advance-Variation')]; M[mes(30)] = [partida(3, hoy - 900 * 86400, false, '1/2-1/2', 'Caro-Kann-Defense')];

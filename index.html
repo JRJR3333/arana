@@ -189,7 +189,7 @@ textarea{min-height:110px; resize:vertical; border:0}
 <div id="wall" aria-hidden="true"></div><div id="noche" aria-hidden="true"></div>
 <canvas id="tela" aria-hidden="true"></canvas>
 <main id="app">
-  <div class="top"><button id="chessBtn" type="button" aria-label="Ajedrez"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h10"/><path d="M8 18h8"/><path d="M9 18c0-3 1-5 2.5-7L9 12l-1.5-2L11 5.5V3l2 1.5c3 1 5 4 5 8.5 0 2-.5 3.7-1 5"/><circle cx="12.2" cy="7.6" r=".5" fill="currentColor"/></svg></button><button id="gear" type="button" aria-label="Ajustes"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
+  <div class="top"><button id="chessBtn" type="button" aria-label="Ajedrez"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h10"/><path d="M8 18h8"/><path d="M9 18c0-3 1-5 2.5-7L9 12l-1.5-2L11 5.5V3l2 1.5c3 1 5 4 5 8.5 0 2-.5 3.7-1 5"/><circle cx="12.2" cy="7.6" r=".5" fill="currentColor"/></svg></button><button id="classBtn" type="button" aria-label="Clases de ajedrez"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5 2.5 9.5 12 14l9.5-4.5z"/><path d="M6.5 11.6v4.2c1.5 1.4 3.4 2.1 5.5 2.1s4-.7 5.5-2.1v-4.2"/><path d="M21.5 9.5v5.5"/></svg></button><button id="gear" type="button" aria-label="Ajustes"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
   <div class="grow"></div>
   <div id="say" aria-live="polite"></div>
   <div id="nest" aria-hidden="true"></div>
@@ -623,7 +623,7 @@ let anchors=[], anchorAt=0; const flashes=[], feelers=[];
 const AP=[[0,0],[1,0],[0,1],[1,1],[.5,0],[.5,1],[0,.5],[1,.5]];
 function refreshAnchors(){
   anchors=[]; if(!$('#sheet').hidden) return;
-  document.querySelectorAll(kbOpen?'#say, #choices:not([hidden]) .choice, #gear, #chessBtn':'#say, #choices:not([hidden]) .choice, #cmd, #go, #mic, #gear, #chessBtn').forEach(el=>{ const r=el.getBoundingClientRect(); if(!r.width||!r.height) return; for(const [u,v] of AP) anchors.push({x:r.left+r.width*u,y:r.top+r.height*v,el}); });
+  document.querySelectorAll(kbOpen?'#say, #choices:not([hidden]) .choice, #gear, #chessBtn, #classBtn':'#say, #choices:not([hidden]) .choice, #cmd, #go, #mic, #gear, #chessBtn, #classBtn').forEach(el=>{ const r=el.getBoundingClientRect(); if(!r.width||!r.height) return; for(const [u,v] of AP) anchors.push({x:r.left+r.width*u,y:r.top+r.height*v,el}); });
 }
 function snapTo(p){ let best=null,bd=22*S.sz; for(const a of anchors){ const d=Math.hypot(a.x-p.x,a.y-p.y); if(d<bd){ bd=d; best=a; } } return best; }
 function flashUnder(el,col){ const r=el.getBoundingClientRect(), w=r.width*(.35+Math.random()*.55); flashes.push({x:r.left+Math.random()*Math.max(1,r.width-w),y:Math.random()<.5?r.bottom+3:r.top-6,w,h:3,col:[...col],t:0,life:.7+Math.random()*.5}); }
@@ -848,7 +848,7 @@ function setFollow(on){
   else { say(was?'Me quedo aquí.':'Ya estoy quieta.'); }
 }
 function followTo(e){
-  if(!follow||busy||S.user||overlayOpen()||e.target===hit||(e.target.closest&&e.target.closest('#bar,#sheet,#gear,#chessBtn,#choices'))) return;
+  if(!follow||busy||S.user||overlayOpen()||e.target===hit||(e.target.closest&&e.target.closest('#bar,#sheet,#gear,#chessBtn,#classBtn,#choices'))) return;
   if(e.type==='pointermove'&&!(e.buttons||e.pointerType==='touch')) return;
   S.hidden=false; S.face=null; const x=clampX(e.clientX), y=clampY(e.clientY); S.travelFloat=Math.hypot(x-S.x,y-S.y)>170; S.tx=x; S.ty=y; lastActive=performance.now();
 }
@@ -883,7 +883,8 @@ const MOVE_NAMES={dance:'Bailar',walk:'Dar un paseo',spin:'Dar una vuelta',jump:
 /* 0.24.0: el ajedrez. La araña es la jugadora; su cerebro evoluciona en ajedrez/ (motor.js, sala.js) */
 function chessCmd(l){
   // 0.61.0: el profesor (ajedrez/profesor.html) revisa las partidas de Juan en chess.com y le explica sus errores
-  if(/\b(profesor de ajedrez|profe de ajedrez|(analiza|revisa|mira|corrige)\w* (mi|mis|la|las) (ultima |ultimas )?partidas?|mis partidas|mis (errores|fallos)( de| en| al)? ajedrez|(clase|leccion|clases|lecciones) de ajedrez|ensename (a jugar )?(al )?ajedrez|chess ?com)\b/.test(l)) return 'profe';
+  if(/\b(clase|leccion|clases|lecciones) de ajedrez\b/.test(l)) return 'clases';   // 0.66.0
+  if(/\b(profesor de ajedrez|profe de ajedrez|(analiza|revisa|mira|corrige)\w* (mi|mis|la|las) (ultima |ultimas )?partidas?|mis partidas|partidas nuevas|mis (errores|fallos)( de| en| al)? ajedrez|ensename (a jugar )?(al )?ajedrez|chess ?com)\b/.test(l)) return 'profe';
   if(/^(vamos a |a )?(entrena|entrenar|entrenate|ponte a entrenar)( (al|el) ajedrez| tus aranas)?$/.test(l)) return 'train';
   if(/\bajedrez\b|\bsala de partidas\b/.test(l)&&!/\b(que es|historia|reglas de)\b/.test(l)) return /\bentren/.test(l)?'train':'open';
   return null;
@@ -891,11 +892,11 @@ function chessCmd(l){
 function openChess(train){
   if(document.getElementById('ajz')) return;
   try{ closeSheet(); }catch(e){}
-  const profe=train==='profe';
-  const t=profe?pick(['Veamos sus partidas.','Saco el tablero de las lecciones.','A repasar sus partidas.']):pick(['Voy a la sala de partidas.','A mi mesa de ajedrez.','Me siento a jugar.']); say(t); speak(t);
+  const clases=train==='clases', profe=clases||train==='profe';
+  const t=clases?pick(['A clase.','Hoy toca aprender.','Abro el aula.']):profe?pick(['Veamos sus partidas.','Saco el tablero de las lecciones.','A repasar sus partidas.']):pick(['Voy a la sala de partidas.','A mi mesa de ajedrez.','Me siento a jugar.']); say(t); speak(t);
   hideAtEdge();
-  setTimeout(()=>{ const f=document.createElement('iframe'); f.id='ajz'; f.title=profe?'Profesor de ajedrez':'Sala de partidas';
-    f.src='ajedrez/'+(profe?'profesor.html':'')+'?plat='+(PLAT==='ios'?'iphone':PLAT)+(train===true?'&entrenar=1':''); document.body.appendChild(f); try{ f.focus(); }catch(e){} },650);
+  setTimeout(()=>{ const f=document.createElement('iframe'); f.id='ajz'; f.title=clases?'Clases de ajedrez':profe?'Profesor de ajedrez':'Sala de partidas';
+    f.src='ajedrez/'+(clases?'clases.html':profe?'profesor.html':'')+'?plat='+(PLAT==='ios'?'iphone':PLAT)+(train===true?'&entrenar=1':''); document.body.appendChild(f); try{ f.focus(); }catch(e){} },650);
 }
 function closeChess(){
   const f=document.getElementById('ajz'); if(!f) return; f.remove(); goHome();
@@ -1486,7 +1487,7 @@ async function interpret(raw){
   if(/^(?:muchas |mil |pues )?gracias(?: arana| de verdad| majo| crack)?$/.test(l)){ const t=pick(['A usted.','Es un honor.','Siempre a su servicio.','No hay de qué. Me inclino.']); bow(); say(t,2600); speak(t); logEv('answer',null,l); return; }
   // 0.23.0: lo que hago con el cuerpo (bailar, pasear, seguirle…), gratis y sin cerebro
   // 0.24.0: «vamos a jugar al ajedrez», «entrena»… abre la sala de partidas, gratis y sin cerebro
-  const cz=chessCmd(l); if(cz){ logEv('answer',null,l); return openChess(cz==='profe'?'profe':cz==='train'); }
+  const cz=chessCmd(l); if(cz){ logEv('answer',null,l); return openChess(cz==='profe'||cz==='clases'?cz:cz==='train'); }
   const mv=moveCmd(l); if(mv){ logEv('answer',null,l); return runMove(mv); }
   // 0.23.0: que me pregunte cosas
   if(/\b(preguntame|hazme (una )?pregunta(s)?|pregunta(me)? algo|quiero que me preguntes|conoceme)\b/.test(l)) return askQuestion(true);
@@ -2029,6 +2030,7 @@ function openSettings(){
       ${navRow('nEvo','Evolución',`<span class="val">${escapeHTML(L.name)}</span>`)}
       ${navRow('nChess','Ajedrez: sala de partidas')}
       ${navRow('nProfe','Ajedrez: mi profesor')}
+      ${navRow('nClases','Ajedrez: las clases')}
       ${navRow('nRate','Valorar mejoras',nUn?`<span class="badge">${nUn}</span>`:'')}
       ${navRow('nLearn','Lo que he aprendido',`<span class="val">${learnedN}</span>`)}
       ${navRow('nPocket','Bolsillo',`<span class="val">${pocket?'Lleno':'Vacío'}</span>`)}</ul></div>
@@ -2085,7 +2087,7 @@ function openSettings(){
   if($('#keyTest')) $('#keyTest').onclick=()=>{ closeSheet(); thinking=true; setThinking(true);
     think('Preséntate en una frase y dime qué sabes de mí.').then(p=>{ say(p.say||'Funciona.'); happy(); }).catch(e=>say(/401/.test(String(e))?'La clave no es válida.':'No consigo conectar: '+String(e).replace(/^Error: /,'').slice(0,200))).finally(()=>{ thinking=false; setThinking(false); }); };
   document.querySelectorAll('#sheet [data-fact]').forEach(b=>b.onclick=()=>{ facts=facts.filter(f=>f.t!==b.dataset.fact); saveBrain(); openSettings(); });
-  $('#nEvo').onclick=openEvolution; $('#nChess').onclick=()=>openChess(false); $('#nProfe').onclick=()=>openChess('profe'); $('#nRate').onclick=openRatings; $('#nLearn').onclick=openLearned; $('#nPocket').onclick=fillPocket;
+  $('#nEvo').onclick=openEvolution; $('#nChess').onclick=()=>openChess(false); $('#nProfe').onclick=()=>openChess('profe'); $('#nClases').onclick=()=>openChess('clases'); $('#nRate').onclick=openRatings; $('#nLearn').onclick=openLearned; $('#nPocket').onclick=fillPocket;
   if($('#aFloat')) $('#aFloat').onclick=()=>{ closeSheet(); say('Salgo y me quedo flotando.'); apkLaunch('arana://flotar'); };
   if($('#test')) $('#test').onclick=()=>{ launch(scURL('test','1')); };
   if($('#testMulti')) $('#testMulti').onclick=()=>{ launch(scRaw('test|1;test|2')); };
@@ -2148,6 +2150,15 @@ function importMemory(t){ t=String(t).trim(); if(!t.startsWith('ARANA1:')) retur
   let n=0; for(const k in j.d){ if(TRAVEL_SKIP.has(k)||typeof j.d[k]!=='string') continue; try{ localStorage.setItem('arana.'+k,j.d[k]); n++; }catch(e){} } return n; }
 $('#gear').onclick=openSettings;
 $('#chessBtn').onclick=()=>openChess(false);
+$('#classBtn').onclick=()=>openChess('clases');
+/* 0.66.0: una vez al día traigo sus partidas nuevas de chess.com (solo si ya usa el profesor en este aparato: alDia lo mira) */
+function partidasAlDia(){
+  if(document.hidden||document.getElementById('ajz')||!navigator.onLine) return;
+  const ir=()=>{ let u='JRJ3333'; try{ u=JSON.parse(localStorage.getItem('arana.profesor.usuario')||'{}').chesscom||u; }catch(e){} window.Partidas.alDia(u).catch(()=>{}); };
+  if(window.Partidas) return ir();
+  const s=document.createElement('script'); s.src='ajedrez/partidas.js'; s.onload=ir; document.head.appendChild(s);
+}
+setTimeout(partidasAlDia,8000); document.addEventListener('visibilitychange',partidasAlDia);
 
 /* ================= Evolución ================= */
 const TAG={fact:['Sé','ok'],idea:['Propuse','up'],ok:['Bien','ok'],ko:['Mal','ko'],cancel:['No',''],cant:['No puedo',''],unknown:['No sé',''],learned:['Aprendí','ok'],req:['Pedido',''],up:['Nivel','up'],update:['Versión','up'],answer:['Respondí','ok'],voz:['Siri','up']};
