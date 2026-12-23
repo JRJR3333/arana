@@ -51,5 +51,8 @@ function mezclarPCM({ voces, sonidos, total, musica: con }) {
   for (let i = 0; i < N; i++) o[i] = Math.tanh(o[i] * 1.05) * .92;
   return { pcm: o, sr: SR };
 }
-if (NODE) module.exports = { mezclar, mezclarPCM }; else root.Sonido3D = { mezclarPCM };
+/* Para el reproductor: 4 compases de música que se pueden repetir sin que se note el corte, y los efectos sueltos */
+let BUCLE = null;
+function bucle() { if (BUCLE) return BUCLE; const n = Math.round(60 / 84 * 16 * SR), m = musica(60 / 84 * 48); return BUCLE = m.slice(n, 2 * n); }
+if (NODE) module.exports = { mezclar, mezclarPCM, bucle, efectos }; else root.Sonido3D = { mezclarPCM, bucle, efectos, SR };
 })(typeof self !== 'undefined' ? self : this);

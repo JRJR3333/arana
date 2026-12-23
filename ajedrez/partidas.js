@@ -102,6 +102,12 @@ async function lista({ desde = 0, ritmo = '', usuario = '' } = {}) {
 }
 async function pgn(url) { const r = await pedir('pgn', 'get', url); return r ? r.pgn : ''; }
 const analisis = () => pedir('analisis', 'getAll');
+/* El análisis entero de una partida abierta (0.70.0): al volver a ella, sus errores y vídeos salen al momento. Se guardan los 40 últimos */
+async function guardarEntero(id, an) {
+  const ix = (await pedir('estado', 'get', 'enteros')) || { k: 'enteros', ids: [] }, sobra = ix.ids.filter(x => x !== id); ix.ids = [id, ...sobra].slice(0, 40);
+  await poner({ estado: [{ k: 'entero:' + id, an }, ix, ...sobra.slice(39).map(x => ({ k: 'entero:' + x }))] });
+}
+const entero = async id => { const r = await pedir('estado', 'get', 'entero:' + id); return r && r.an || null; };
 const guardarAnalisis = es => poner({ analisis: [].concat(es) });
 
 /* ───── Cómo le va: en total, con cada color y con cada apertura (sin Stockfish, al momento) ───── */
@@ -122,6 +128,6 @@ function resumen(ps) {
   return r;
 }
 
-const API = { PERIODOS, desdeDe, sincronizar, alDia, ultima, lista, pgn, analisis, guardarAnalisis, resumen, familia, nombreAp, puntosDe, deChessCom, Freno };
+const API = { PERIODOS, desdeDe, sincronizar, alDia, ultima, lista, pgn, analisis, guardarAnalisis, guardarEntero, entero, resumen, familia, nombreAp, puntosDe, deChessCom, Freno };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Partidas = API;
 })(typeof self !== 'undefined' ? self : this);

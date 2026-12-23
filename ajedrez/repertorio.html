@@ -57,9 +57,6 @@ label{display:block; margin:8px 0 4px; font-size:14px; color:var(--muted)}
 summary{cursor:pointer; min-height:44px; display:flex; align-items:center; font-weight:600}
 .sale{border-top:1px solid var(--line); padding:10px 0} .sale:first-child{border:0}
 .barra{height:8px; background:rgba(255,255,255,.08); border-radius:4px; overflow:hidden; margin:10px 0 4px} .barra i{display:block; height:100%; width:0; background:var(--cyan)}
-#video{position:fixed; inset:0; z-index:20; background:rgba(9,10,20,.97); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 10px)}
-#video canvas{max-width:100%; max-height:calc(100dvh - 120px); aspect-ratio:9/16; border-radius:12px; border:1px solid var(--line); touch-action:manipulation}
-#vEspera{width:min(320px,90%); text-align:center}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -76,12 +73,6 @@ summary{cursor:pointer; min-height:44px; display:flex; align-items:center; font-
     <div id="tira" aria-label="Jugadas"></div>
   </section>
 </main>
-<div id="video" hidden role="dialog" aria-label="Vídeo del repertorio">
-  <canvas id="v3" width="1080" height="1920" aria-label="Vídeo en 3D: toque para pausar o seguir"></canvas>
-  <div id="vEspera" hidden role="status"><p id="vEsperaT"></p><div class="barra"><i id="vEsperaB"></i></div></div>
-  <div class="fila"><button class="btn sec" id="vOtra">↺ Otra vez</button><button class="btn" id="vCerrar">Cerrar</button></div>
-  <p class="nota" id="vNota"></p>
-</div>
 <script src="piezas.js"></script>
 <script src="motor.js"></script>
 <script src="profesor.js"></script>
@@ -94,6 +85,7 @@ summary{cursor:pointer; min-height:44px; display:flex; align-items:center; font-
 <script src="clases/tres/guion.js"></script>
 <script src="clases/tres/sonido.js"></script>
 <script src="clases/tres/reproductor.js"></script>
+<script src="visor.js"></script>
 <script>
 'use strict';
 const M = self.AjedrezMotor, P = self.Profesor, R = self.Repertorio, $ = s => document.querySelector(s);
@@ -279,25 +271,12 @@ async function practicar(ls) {
   }
 }
 
-/* ───── Los vídeos en 3D (de una línea o el resumen), con la voz 1 ───── */
-let rep = null, piper = null, pedido = 0;
-const espera = (t, f) => { $('#vEspera').hidden = !t; $('#v3').hidden = !!t; $('#vEsperaT').textContent = t || ''; $('#vEsperaB').style.width = Math.round(100 * (f || 0)) + '%'; };
-async function video(guion) {
-  const mio = ++pedido; $('#video').hidden = false; $('#vNota').textContent = ''; if (rep) rep.parar(); else rep = new Reproductor3D($('#v3')); rep.abrir();
-  if (!piper) {
-    espera('Preparando la voz (solo la primera vez: unos 57 MB)…', 0);
-    try { piper = await VozPiper.cargar('voz/', f => { if (mio === pedido) espera('Descargando la voz, solo la primera vez…', f); }); } catch (e) { console.warn('voz 1:', e && e.message); $('#vNota').textContent = 'La voz 1 no ha cargado: uso la del móvil.'; }
-    if (mio !== pedido) return;
-  }
-  try { espera('Preparando tu vídeo en 3D…', 0); const ok = await rep.preparar(guion, piper, f => { if (mio === pedido) espera('Preparando tu vídeo en 3D…', f); }); if (!ok || mio !== pedido) return; espera(null); rep.seguir(0); }
-  catch (e) { console.warn('vídeo 3D:', e && e.message); if (mio === pedido) { espera('Este aparato no puede hacer el vídeo en 3D. Usa «Reproducir» en el tablero.', 0); } }
-}
-$('#v3').onclick = () => { if (rep) rep.tocar(); };
-$('#vOtra').onclick = () => { if (rep && rep.estado()) rep.seguir(0); };
-$('#vCerrar').onclick = () => { pedido++; if (rep) rep.cerrar(); espera(null); $('#video').hidden = true; };
+/* ───── Los vídeos en 3D (de una línea o el resumen), en el reproductor del profesor (visor.js) ───── */
+const video = guion => Visor.abrir({ titulo: guion.nombre || guion.titulo, guion: () => guion });
 
 cargar(); if (Q.get('ap') && ap(Q.get('ap'))) verAp(Q.get('ap')); else verLista();
-window.__repertorio = { E, APS: () => APS, verLista, verAp, verLinea, practicar, video, comp: () => comp, tablero: () => T, rep: () => rep };
+setTimeout(() => Visor.preparar(), 1000);
+window.__repertorio = { E, APS: () => APS, verLista, verAp, verLinea, practicar, video, comp: () => comp, tablero: () => T };
 </script>
 </body>
 </html>

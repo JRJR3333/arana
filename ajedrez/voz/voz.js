@@ -6,6 +6,7 @@
 'use strict';
 let cargando = null;
 function script(src) {
+  if (!root.document) { importScripts(src); return Promise.resolve(); }
   return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('No carga ' + src)); document.head.appendChild(s); });
 }
 // Descarga con progreso (para el modelo de 28 MB)
@@ -61,20 +62,46 @@ function Voz(ort, sesion, cfg, base) {
   };
 }
 /* base: carpeta con los archivos de la voz (terminada en «/»). progreso(0..1) mientras descarga */
+async function cargarAqui(base, progreso) {
+  if (!root.ort) await script(base + 'ort.wasm.min.js');
+  if (!root.createPiperPhonemize) await script(base + 'piper_phonemize.js');
+  const ort = root.ort;
+  ort.env.wasm.wasmPaths = base; ort.env.wasm.numThreads = 1;   // GitHub Pages no da las cabeceras para varios hilos
+  const cfg = await (await fetch(base + 'es-carlfm-x-low.onnx.json')).json();
+  const modelo = await bajar(base + 'es-carlfm-x-low.onnx', progreso);
+  const sesion = await ort.InferenceSession.create(modelo, { executionProviders: ['wasm'] });
+  return new Voz(ort, sesion, cfg, base);
+}
+/* La misma voz, en un hilo aparte (obrero.js). pcm(texto, velocidad, luego): lo que va con «luego» espera a lo que se está viendo */
+function VozEnHilo(w, frecuencia) {
+  const cache = new Map(), cola = []; let ocupada = null, n = 1;
+  const siguiente = () => { if (ocupada || !cola.length) return; const i = cola.findIndex(x => !x.luego); ocupada = cola.splice(i < 0 ? 0 : i, 1)[0]; ocupada.id = ++n; w.postMessage({ id: n, texto: ocupada.texto, velocidad: ocupada.velocidad }); };
+  w.onmessage = e => { const o = ocupada; if (!o || e.data.id !== o.id) return; ocupada = null; if (e.data.error) { cache.delete(o.k); o.no(new Error(e.data.error)); } else o.ok(e.data.pcm); siguiente(); };
+  this.frecuencia = frecuencia; this.enHilo = true;
+  this.pcm = (texto, velocidad, luego) => {
+    const k = (velocidad || 1) + '|' + texto, ya = cache.get(k); if (ya) { cache.delete(k); cache.set(k, ya); if (!luego) { const o = cola.find(x => x.k === k); if (o) o.luego = false; } return ya; }
+    const p = new Promise((ok, no) => cola.push({ k, texto, velocidad, luego: !!luego, ok, no })); p.catch(() => {});
+    cache.set(k, p); if (cache.size > 220) { const v = cache.keys().next().value; if (!cola.some(x => x.k === v) && (!ocupada || ocupada.k !== v)) cache.delete(v); }
+    siguiente(); return p;
+  };
+  this.audio = async (texto, ctx, velocidad) => { const pcm = await this.pcm(texto, velocidad), b = ctx.createBuffer(1, Math.max(1, pcm.length), frecuencia); b.copyToChannel(pcm, 0); return b; };
+}
+function enHilo(base, progreso) {
+  return new Promise((ok, no) => {
+    const w = new Worker(base + 'obrero.js'), mal = e => { w.terminate(); no(e); };
+    w.onerror = e => { if (e.preventDefault) e.preventDefault(); mal(new Error(e.message || 'el hilo de la voz no arranca')); };
+    w.onmessage = e => { const d = e.data; if (d.progreso != null) { if (progreso) progreso(d.progreso); } else if (d.error) mal(new Error(d.error)); else ok(new VozEnHilo(w, d.frecuencia)); };
+    w.postMessage({ id: 1, base });
+  });
+}
+const avisan = new Set();
 function cargar(base, progreso) {
+  if (progreso) avisan.add(progreso);
   if (cargando) return cargando;
-  cargando = (async () => {
-    if (!root.ort) await script(base + 'ort.wasm.min.js');
-    if (!root.createPiperPhonemize) await script(base + 'piper_phonemize.js');
-    const ort = root.ort;
-    ort.env.wasm.wasmPaths = base; ort.env.wasm.numThreads = 1;   // GitHub Pages no da las cabeceras para varios hilos
-    const cfg = await (await fetch(base + 'es-carlfm-x-low.onnx.json')).json();
-    const modelo = await bajar(base + 'es-carlfm-x-low.onnx', progreso);
-    const sesion = await ort.InferenceSession.create(modelo, { executionProviders: ['wasm'] });
-    return new Voz(ort, sesion, cfg, base);
-  })();
-  cargando.catch(() => { cargando = null; });
+  const url = new URL(base, location.href).href, avisa = f => avisan.forEach(x => x(f));
+  cargando = enHilo(url, avisa).catch(e => { console.warn('voz en su hilo:', e && e.message); return cargarAqui(url, avisa); });
+  cargando.then(() => avisan.clear(), () => { avisan.clear(); cargando = null; });
   return cargando;
 }
-root.VozPiper = { cargar };
+root.VozPiper = { cargar, cargarAqui };
 })(typeof self !== 'undefined' ? self : this);

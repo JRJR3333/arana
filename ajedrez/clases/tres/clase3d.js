@@ -61,19 +61,33 @@ function coordenadas(t, girar) {   // letras y números en el marco, del derecho
   t.needsUpdate = true;
 }
 
-export function Clase3D(canvas, C) {
-  const g = canvas.getContext('2d'), NEGRAS = C.yo === 1, TOTAL = C.duracion;
-  const esc = canvas.width / W;
+/* La gráfica se comparte entre vídeos (0.70.0): preparar sus programas es lo que más tarda, y así solo se hace una vez.
+   Lo del vídeo anterior se suelta cuando el siguiente ya ha dibujado, para que no se pierdan. */
+let GL = null, ANTES = null;
+function grafica() {
+  if (GL && !GL.gl.getContext().isContextLost()) return GL; if (ANTES) { ANTES = null; }
   const gl = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  gl.setPixelRatio(1); gl.setSize(Math.round(W * esc), Math.round(VH * esc), false); gl.setClearColor(0, 0);
-  gl.toneMapping = T.NeutralToneMapping; gl.toneMappingExposure = 1; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false;
+  gl.setPixelRatio(1); gl.setClearColor(0, 0); gl.toneMapping = T.NeutralToneMapping; gl.toneMappingExposure = 1; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.shadowMap.autoUpdate = false;
+  /* Reflejos: un estudio pequeño de paneles */
+  const e = new T.Scene(), p = (x, y, z, w, h, k, c) => { const m = new T.Mesh(new T.BoxGeometry(w, h, .1), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) })); m.position.set(x, y, z); m.lookAt(0, 0, 0); e.add(m); };
+  e.add(new T.Mesh(new T.SphereGeometry(20, 16, 12), new T.MeshBasicMaterial({ color: '#30343c', side: T.BackSide })));
+  p(0, 12, 0, 9, 9, 5, '#fff6e6'); p(-11, 5, 5, 4, 8, 4, '#ffe2b8'); p(11, 5, -5, 4, 8, 5, '#b9d6ff'); p(0, 4, -13, 12, 3, 4, '#d9e6ff'); p(0, 4, 13, 12, 3, 2, '#ffffff');
+  const pm = new T.PMREMGenerator(gl), entorno = pm.fromScene(e, .03).texture; pm.dispose(); e.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+  return GL = { gl, entorno };
+}
+/* Deja la gráfica lista antes de abrir el primer vídeo */
+export function calentar() {
+  if (GL) return; const g = { t: 0, dur: 9, movs: [], flechas: [{ de: 'e2', a: 'e4', c: 'g', t: 0 }], marcas: [{ s: 'e4', c: 'g', t: 0 }], etiquetas: [], grupos: [], mira: [] }, fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', c = document.createElement('canvas'); c.width = 108; c.height = 192;
+  const v = Clase3D(c, { titulo: '', yo: 0, duracion: 9, escenas: [{ i: 0, t: 0, dur: 9, truco: '', titulo: '-', fijate: '', tono: '', fen, fin: fen.split(' ')[0], ult: null, golpes: [g] }] }); v.draw(3); v.cerrar();
+}
+
+export function Clase3D(canvas, C) {
+  const g = canvas.getContext('2d'), NEGRAS = C.yo === 1;   // los tiempos se leen del guion en cada fotograma: reproductor.js los afina mientras llega la voz
+  const esc = canvas.width / W;
+  const { gl, entorno } = grafica(); let anterior = ANTES; ANTES = null; gl.setSize(Math.round(W * esc), Math.round(VH * esc), false);
   const sc = new T.Scene(), cam = new T.PerspectiveCamera(35, W / VH, .5, 80), geo = geometrias();
 
-  /* Luces y reflejos: un estudio pequeño de paneles */
-  { const e = new T.Scene(), p = (x, y, z, w, h, k, c) => { const m = new T.Mesh(new T.BoxGeometry(w, h, .1), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) })); m.position.set(x, y, z); m.lookAt(0, 0, 0); e.add(m); };
-    e.add(new T.Mesh(new T.SphereGeometry(20, 16, 12), new T.MeshBasicMaterial({ color: '#30343c', side: T.BackSide })));
-    p(0, 12, 0, 9, 9, 5, '#fff6e6'); p(-11, 5, 5, 4, 8, 4, '#ffe2b8'); p(11, 5, -5, 4, 8, 5, '#b9d6ff'); p(0, 4, -13, 12, 3, 4, '#d9e6ff'); p(0, 4, 13, 12, 3, 2, '#ffffff');
-    const pm = new T.PMREMGenerator(gl); sc.environment = pm.fromScene(e, .03).texture; pm.dispose(); sc.environmentIntensity = .5; }
+  sc.environment = entorno; sc.environmentIntensity = .5;
   const lado = NEGRAS ? -1 : 1, sol = new T.DirectionalLight('#fff1da', 2.1); sol.position.set(-5 * lado, 11, 3.5 * lado); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048);
   Object.assign(sol.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 2, far: 24 }); sol.shadow.bias = -.0006; sol.shadow.normalBias = .02; sol.shadow.radius = 4; sc.add(sol);
   sc.add(new T.HemisphereLight('#ffffff', '#5b6b50', .35));
@@ -104,28 +118,28 @@ export function Clase3D(canvas, C) {
     gr.userData.mat = m; return gr;
   }
   const flechaMat = {};
-  function crearFlecha(f, ocup, S) {
+  function crearFlecha(f, gp, ocup, S) {
     const c = COL[f.c] || COL.o, mat = flechaMat[f.c] || (flechaMat[f.c] = new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .45, roughness: .5, envMapIntensity: .2 }));
     const h = s => ocup[s] ? ALTO[ocup[s][1]] : 0, a = new T.Vector3(X(f.de), Math.max(.18, h(f.de) * .72), Z(f.de)), b = new T.Vector3(X(f.a), h(f.a) ? h(f.a) + .06 : .1, Z(f.a)), d = Math.hypot(a.x - b.x, a.z - b.z);
     const cv = new T.QuadraticBezierCurve3(a, new T.Vector3((a.x + b.x) / 2, Math.max(a.y, b.y) + .3 + d * .15, (a.z + b.z) / 2), b);
     const tubo = new T.Mesh(new T.TubeGeometry(cv, 48, .075, 10), mat), punta = new T.Mesh(new T.ConeGeometry(.21, .44, 24), mat); tubo.castShadow = punta.castShadow = true;
-    tubo.visible = punta.visible = false; S.grupo.add(tubo, punta); return Object.assign({ tubo, punta, cv, n: tubo.geometry.index.count }, f);
+    tubo.visible = punta.visible = false; S.grupo.add(tubo, punta); return Object.defineProperties({ tubo, punta, cv, n: tubo.geometry.index.count, de: f.de, a: f.a, c: f.c }, { t: { get: () => f.t }, fin: { get: () => gp.t + gp.dur } });
   }
   const ESC = C.escenas.map(e => {
     const S = { e, grupo: new T.Group(), piezas: [], flechas: [] }, en = {}; S.grupo.visible = false; sc.add(S.grupo);
     const ini = leerFen(e.fen), prev = e.i && C.escenas[e.i - 1].fin; S.cae = prev !== e.fen.split(' ')[0];
-    for (const s in ini) { const m = modelo(ini[s][1], ini[s][0]); S.grupo.add(m); en[s] = { s, tipo: ini[s][1], color: ini[s][0], m, kf: [], muere: 0, cor: null }; S.piezas.push(en[s]); }
+    for (const s in ini) { const m = modelo(ini[s][1], ini[s][0]); S.grupo.add(m); en[s] = { s, tipo: ini[s][1], color: ini[s][0], m, kf: [], get muere() { return this.muerte ? this.muerte.t + DUR_MOV * .8 : 0; }, cor: null }; S.piezas.push(en[s]); }
     // las jugadas y las flechas, por orden de tiempo, para saber qué hay en cada casilla cuando sale cada flecha
-    const cosas = []; for (const gp of e.golpes) { gp.movs.forEach(m => cosas.push({ t: m.t, m })); gp.flechas.forEach(f => cosas.push({ t: f.t + 1e-4, f: Object.assign({ fin: gp.t + gp.dur }, f) })); }
+    const cosas = []; for (const gp of e.golpes) { gp.movs.forEach(m => cosas.push({ t: m.t, m })); gp.flechas.forEach(f => cosas.push({ t: f.t + 1e-4, f, gp })); }
     cosas.sort((a, b) => a.t - b.t);
-    for (const { m, f } of cosas) {
-      if (f) { const oc = {}; for (const s in en) oc[s] = en[s].color + en[s].tipo; S.flechas.push(crearFlecha(f, oc, S)); continue; }
+    for (const { m, f, gp } of cosas) {
+      if (f) { const oc = {}; for (const s in en) oc[s] = en[s].color + en[s].tipo; S.flechas.push(crearFlecha(f, gp, oc, S)); continue; }
       const de = m.u.slice(0, 2), a = m.u.slice(2, 4), p = en[de]; let v = en[a], donde = a;
       if (p.tipo === 'P' && de[0] !== a[0] && !v) { donde = a[0] + de[1]; v = en[donde]; }
-      if (v) { v.muere = m.t + DUR_MOV * .8; v.dir = [X(a) - X(de), Z(a) - Z(de)]; delete en[donde]; m.come = donde; }
-      p.kf.push({ t: m.t, de, a }); delete en[de]; en[a] = p;
-      if (p.tipo === 'K' && Math.abs(col(de) - col(a)) === 2) { const r = a[0] === 'g' ? ['h', 'f'] : ['a', 'd'], tr = en[r[0] + a[1]]; tr.kf.push({ t: m.t + .22, de: r[0] + a[1], a: r[1] + a[1] }); delete en[r[0] + a[1]]; en[r[1] + a[1]] = tr; }
-      if (m.u[4]) { const q = modelo(m.u[4].toUpperCase(), p.color); S.grupo.add(q); p.cor = { t: m.t + DUR_MOV, m: q }; }
+      if (v) { v.muerte = m; v.dir = [X(a) - X(de), Z(a) - Z(de)]; delete en[donde]; m.come = donde; }
+      p.kf.push({ get t() { return m.t; }, de, a }); delete en[de]; en[a] = p;
+      if (p.tipo === 'K' && Math.abs(col(de) - col(a)) === 2) { const r = a[0] === 'g' ? ['h', 'f'] : ['a', 'd'], tr = en[r[0] + a[1]]; tr.kf.push({ get t() { return m.t + .22; }, de: r[0] + a[1], a: r[1] + a[1] }); delete en[r[0] + a[1]]; en[r[1] + a[1]] = tr; }
+      if (m.u[4]) { const q = modelo(m.u[4].toUpperCase(), p.color); S.grupo.add(q); p.cor = { get t() { return m.t + DUR_MOV; }, m: q }; }
     }
     S.rey = lado => S.piezas.find(p => p.tipo === 'K' && p.color === lado);
     S.movs = e.golpes.flatMap(x => x.movs);
@@ -140,7 +154,7 @@ export function Clase3D(canvas, C) {
     const ss = [...gp.foco], modo = gp.cam || 'medio', k = { general: 0, medio: .42, cerca: .78, arriba: .15 }[modo], n = ss.length || 1;
     const cx = ss.reduce((a, s) => a + X(s), 0) / n, cz = ss.reduce((a, s) => a + Z(s), 0) / n, radio = Math.max(1.2, ...ss.map(s => Math.hypot(X(s) - cx, Z(s) - cz)));
     const lleno = 19.2, d = ss.length ? mezcla(lleno, Math.max(9.5, 6.5 + radio * 2.6), k) : lleno;
-    CAMS.push({ t: gp.t, x: cx * k, z: Math.max(-2.1, Math.min(2.1, cz * k)) + .75 * lado, d: Math.min(lleno, d), el: modo === 'arriba' ? 76 : modo === 'cerca' ? 53 : 60, az: (ng++ % 2 ? 1 : -1) * (modo === 'cerca' ? 12 : 6) });
+    CAMS.push({ get t() { return gp.t; }, x: cx * k, z: Math.max(-2.1, Math.min(2.1, cz * k)) + .75 * lado, d: Math.min(lleno, d), el: modo === 'arriba' ? 76 : modo === 'cerca' ? 53 : 60, az: (ng++ % 2 ? 1 : -1) * (modo === 'cerca' ? 12 : 6) });
   }
   const v3 = new T.Vector3();
   function camara(t, S, tiembla) {
@@ -220,7 +234,7 @@ export function Clase3D(canvas, C) {
 
   let sombraKey = '';
   function draw(t) {
-    t = Math.max(0, Math.min(t, TOTAL - .001)); const S = ESC.find(q => t < q.e.t + q.e.dur) || ESC[ESC.length - 1], e = S.e, lt = t - e.t;
+    t = Math.max(0, Math.min(t, C.duracion - .001)); const S = ESC.find(q => t < q.e.t + q.e.dur) || ESC[ESC.length - 1], e = S.e, lt = t - e.t;
     const gp = e.golpes.find(q => t < q.t + q.dur) || e.golpes[e.golpes.length - 1];
     for (const q of ESC) q.grupo.visible = q === S;
     nl = na = 0; const hechas = S.movs.filter(m => t >= m.t), ultima = hechas[hechas.length - 1];
@@ -257,7 +271,7 @@ export function Clase3D(canvas, C) {
 
     /* Las sombras solo se rehacen si algo se ha movido */
     const key = e.i + '|' + hechas.length + '|' + S.flechas.filter(f => f.tubo.visible).length; if (!quieto || key !== sombraKey) gl.shadowMap.needsUpdate = true; sombraKey = quieto ? key : '';
-    gl.render(sc, cam);
+    gl.render(sc, cam); if (anterior) { anterior(); anterior = null; }
 
     g.save(); g.setTransform(esc, 0, 0, esc, 0, 0); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; fondo(t); g.drawImage(gl.domElement, 0, VY, W, VH);
     const v0 = g.createLinearGradient(0, VY - 2, 0, VY + 110); v0.addColorStop(0, 'rgba(29,40,54,1)'); v0.addColorStop(1, 'rgba(29,40,54,0)'); g.fillStyle = v0; g.fillRect(0, VY - 2, W, 112);
@@ -270,5 +284,5 @@ export function Clase3D(canvas, C) {
     if (S.cae && e.i && lt < .22) { g.fillStyle = `rgba(255,255,255,${.6 * (1 - lt / .22)})`; g.fillRect(0, 0, W, H); }
     g.restore(); return e;
   }
-  return { draw, TOTAL, escenas: C.escenas, listo: () => true, cerrar: () => { sc.traverse(o => { if (o.isMesh) o.material.dispose(); }); gl.dispose(); gl.forceContextLoss(); } };
+  return { draw, get TOTAL() { return C.duracion; }, escenas: C.escenas, listo: () => true, cerrar: () => { if (anterior) { anterior(); anterior = null; } if (ANTES) ANTES(); ANTES = () => { sc.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); tex.dispose(); sol.dispose(); }; } };
 }

@@ -29,8 +29,8 @@ let buf = ''; ch.stdout.on('data', d => { buf += d; let i; while ((i = buf.index
 (async () => {
   const t = setTimeout(() => fallo('Stockfish no responde'), 120000);
   await uci.iniciar();
-  const a = await P.analizar(gs[0], uci, { lado: 0, depth: 10 });
-  const b = await P.analizar(gs[1], uci, { lado: 1, depth: 10 });
+  const a = await P.analizar(gs[0], uci, { lado: 0, depth: 10, opciones: true });
+  const b = await P.analizar(gs[1], uci, { lado: 1, depth: 10, opciones: true });
   clearTimeout(t); ch.kill();
   for (const [n, r] of [['1', a], ['2', b]]) {
     console.log(`partida ${n}: precisión ${r.resumen[0].precision}% / ${r.resumen[1].precision}%`);
@@ -46,6 +46,16 @@ let buf = ''; ch.stdout.on('data', d => { buf += d; let i; while ((i = buf.index
   const E = require('../clases/tres/errores.js'), G = require('../clases/tres/guion.js');
   const tiempos = F => { const es = G.construir(F), { total } = G.cronometrar(es, x => ({ archivo: x, dur: x.length / 14 })); if (!(total > 5)) fallo('guion 3D sin duración'); return es; };
   for (const [r, l] of [[a, 0], [b, 1]]) { tiempos(E.guionPartida(r, l, { elo: 1476 })); for (const j of r.jugadas.filter(j => j.texto)) tiempos(E.guionError(j)); }
+  // 0.70.0: explicar no pregunta («¿qué harías?» solo en los puzles), y cada jugada buena lleva su idea
+  const dicho = F => F.escenas.flatMap(e => e.golpes.map(g => g.voz)).join(' ');
+  for (const [r, l] of [[a, 0], [b, 1]]) for (const F of [E.guionPartida(r, l, { elo: 1476 }), ...r.jugadas.filter(j => j.texto).map(j => E.guionError(j))]) if (/harías|jugarías|¿la ves/i.test(dicho(F)) || F.escenas.some(e => e.golpes.some(g => g.pausa))) fallo('una explicación no debe preguntar: ' + dicho(F));
+  if (!(nf6.opciones && nf6.opciones.length && nf6.opciones[0].uci === nf6.mejor)) fallo('faltan las opciones buenas de 3…Cf6');
+  if (!/La idea es .*mate|La idea es .*rey/.test(dicho(E.guionError(nf6))) || !/Tu jugada permitía el mate/.test(dicho(E.guionError(nf6)))) fallo('3…Cf6: falta la idea de la jugada buena: ' + dicho(E.guionError(nf6)));
+  if (!/¿Qué jugada harías\?/.test(dicho(E.guionPuzles([Object.assign({}, nf6, { opciones: nf6.opciones.slice(0, 1) })], 1, 'A')))) fallo('el puzle no pregunta');
+  const I = require('../ideas.js'), id = (f, u, pv, o) => I.ideas(f, u, pv || [u], o).map(x => x.k).join(' ');
+  if (!/enroque/.test(id('r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', 'e1g1'))) fallo('idea: enroque');
+  if (!/^ataca( |$)/.test(id('r3k3/8/8/3N4/8/8/8/4K3 w - - 0 30', 'd5c7')) && !/ataca|jaque/.test(id('r3k3/8/8/3N4/8/8/8/4K3 w - - 0 30', 'd5c7'))) fallo('idea: doble');
+  if (I.cubre(new (require('../motor.js').Pos)('4k3/5n2/8/8/8/8/4r3/6K1 b - - 0 1'), 20, 101)) fallo('la torre de e2 no defiende f7');
   if (!tiempos(E.guionError(nf6)).some(e => e.golpes.some(g => g.movs.some(m => m.mate)))) fallo('el vídeo 3D de 3…Nf6 debería enseñar el mate');
   console.log('profesor: bien');
 })();

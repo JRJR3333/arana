@@ -87,9 +87,13 @@ function crearUCI(enviar) {
     esperar(cmd, re) { return new Promise(ok => { espera = { re, ok }; enviar(cmd); }); },
     async iniciar() { await o.esperar('uci', /^uciok/); enviar('setoption name MultiPV value 1'); await o.esperar('isready', /^readyok/); },
     /* Valoración desde el lado que mueve: {cp, mate, best, pv} */
-    evaluar(fen, depth) {
-      const tarea = cola.then(() => new Promise(ok => { espera = { lin: [], ok }; enviar('position fen ' + fen); enviar('go depth ' + (depth || 12)); }))
-        .then(lin => { const l = lin[0] || {}; return { cp: l.cp, mate: l.mate, pv: l.pv || [], best: (l.pv || [])[0] || '' }; });
+    evaluar(fen, depth) { return o.varias(fen, depth, 1).then(v => v[0] || { cp: undefined, mate: undefined, pv: [], best: '' }); },
+    /* Las n mejores jugadas, de mejor a peor (0.70.0) */
+    varias(fen, depth, n) {
+      const tarea = cola.then(() => new Promise(ok => {
+        if (n > 1) enviar('setoption name MultiPV value ' + n);
+        espera = { lin: [], ok }; enviar('position fen ' + fen); enviar('go depth ' + (depth || 12));
+      })).then(lin => { if (n > 1) enviar('setoption name MultiPV value 1'); return lin.filter(Boolean).map(l => ({ cp: l.cp, mate: l.mate, pv: l.pv || [], best: (l.pv || [])[0] || '' })); });
       cola = tarea.catch(() => {}); return tarea;
     }
   };
@@ -176,7 +180,7 @@ function explicar(j) {
   } else if (ganable >= 2 && mejor && ((mejor >> 17) & 3)) {
     const pz = tipo(pos, M.mTo(mejor)) || 1;
     causa = 'captura-perdida';
-    texto = `Podías ganar ${ARTI[pz]} ${NOMBRE[pz]} de ${casilla(M.mTo(mejor))} con ${laMejor}. Tu rival ${LO[pz]} había dejado sin defensa.`;
+    texto = m && M.mTo(m) === M.mTo(mejor) ? `Había que comer en ${casilla(M.mTo(mejor))}, pero con ${ARTI[tipo(pos, M.mFrom(mejor))]} ${NOMBRE[tipo(pos, M.mFrom(mejor))]} de ${casilla(M.mFrom(mejor))}: ${laMejor}.` : `Podías ganar ${ARTI[pz]} ${NOMBRE[pz]} de ${casilla(M.mTo(mejor))} con ${laMejor}. Tu rival ${LO[pz]} había dejado sin defensa.`;
   } else if (ganable >= 2) {
     causa = 'tactica-perdida';
     texto = `Había una jugada que ganaba material: ${laMejor} (${lineaSAN(j.fen, j.lineaMejor, 4)}). Ganabas ${puntos(ganable)}.`;
@@ -243,7 +247,17 @@ async function analizar(partida, uci, opc) {
     }
     jugadas.push(j);
   }
+  // las opciones buenas de cada error (0.70.0): no solo la mejor, también otras que casi valen lo mismo
+  const mal = o.opciones ? jugadas.filter(j => j.texto && j.mejor) : [];
+  for (let k = 0; k < mal.length; k++) { const j = mal[k]; j.opciones = elegirOpciones(j, await uci.varias(j.fen, o.depth, 4)); if (o.progresoOpciones) o.progresoOpciones(k + 1, mal.length); }
   return { partida, ev: ev.map(e => e.cpW), jugadas, resumen: resumir(jugadas, o.lado) };
+}
+/* De lo que propone Stockfish, lo que se puede enseñar como bueno: a menos de 5 puntos de la mejor y claramente mejor que lo jugado.
+   Con mate, solo otros mates. La primera es siempre la mejor del análisis. Hasta 3: [{ uci, pv, cpW, mate }] */
+function elegirOpciones(j, lineas) {
+  const ls = lineas.map(e => ({ uci: e.best, pv: e.pv, mate: e.mate == null ? null : e.mate, cpW: cpBlancas(e, j.lado === 1) })), p = x => pctPara(x.cpW, j.lado), hayMate = j.evAntes.mate > 0;
+  const mejor = ls.find(x => x.uci === j.mejor) || { uci: j.mejor, pv: j.lineaMejor, mate: j.evAntes.mate == null ? null : j.evAntes.mate, cpW: j.cpAntes }, techo = Math.max(p(mejor), ...ls.map(p));
+  return [mejor, ...ls.filter(x => x.uci !== j.mejor && x.uci !== j.uci && (hayMate ? x.mate > 0 : techo - p(x) <= 5 && p(x) - pctPara(j.cpDespues, j.lado) >= 5))].slice(0, 3);
 }
 function resumir(jugadas, lado) {
   const r = {};
@@ -331,6 +345,6 @@ function ladoDe(tags, usuario) {
 }
 
 const API = { RITMOS, estadisticasChessCom, porRitmo, NIVELES, eloDe, nivel, repetidos, elegir, leerPGN, leerPartida, partirPGN, crearUCI, analizar, explicar, resumir, partidasChessCom, partidasLichess, ladoDe,
-  materialTras, sanES, decir, lineaSAN, comoVa, ganarPct, pctPara, precision, UMBRAL, TIPO, CONSEJO, CAUSA_TXT, NOMBRE, material };
+  materialTras, recobra, elegirOpciones, LO, VALOR, sanES, decir, lineaSAN, comoVa, ganarPct, pctPara, precision, UMBRAL, TIPO, CONSEJO, CAUSA_TXT, NOMBRE, material };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Profesor = API;
 })(typeof self !== 'undefined' ? self : this);
