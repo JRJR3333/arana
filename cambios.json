@@ -1,5 +1,32 @@
 [
  {
+  "v": "0.67.0",
+  "fecha": "2026-12-23",
+  "mejoras": [
+   {
+    "id": "0.67.0-1",
+    "tipo": "funcionalidad",
+    "titulo": "La teoría del ajedrez",
+    "detalle": "Lo pidió Juan: una pestaña nueva en el profesor con 31 temas de jaques mate, finales, aperturas, táctica y estrategia. Cada uno se cuenta en un vídeo corto en 3D y también paso a paso, a su ritmo.",
+    "probar": "En el profesor, toque «Teoría», abra «Lucena: el puente» y pulse «Vídeo» o «Siguiente»."
+   },
+   {
+    "id": "0.67.0-2",
+    "tipo": "funcionalidad",
+    "titulo": "Practique lo aprendido",
+    "detalle": "Cada tema tiene ejercicios en un tablero que se toca o se arrastra. En los finales y los mates juega contra Stockfish: si una jugada estropea la posición, se lo digo y la pieza vuelve. Guardo lo que ya ha resuelto.",
+    "probar": "Abra «Rey y torre», pulse «Practicar» y dé mate."
+   },
+   {
+    "id": "0.67.0-3",
+    "tipo": "iniciativa",
+    "titulo": "Le recomiendo un tema",
+    "detalle": "Arriba de la lista le propongo el tema que trabaja el fallo que más se le repite en sus partidas analizadas y que aún no ha practicado.",
+    "probar": "Analice alguna partida y vuelva a «Teoría»: el primer tema dice por qué se lo recomiendo."
+   }
+  ]
+ },
+ {
   "v": "0.66.0",
   "fecha": "2026-12-23",
   "mejoras": [
