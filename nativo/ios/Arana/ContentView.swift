@@ -310,6 +310,7 @@ struct ContentView: View {
         Charla.shared.apuntar(t, deUsted: true)
         let n = Self.normal(t)
         if Charla.esOrden(n) { typing = false; showCharla = true; bubble = "Aquí tiene nuestra charla."; return }
+        if SalaAjedrez.esRepertorio(n) { typing = false; abrirAjedrez(entrenar: false, pagina: .repertorio); return }
         if SalaAjedrez.esClases(n) { typing = false; abrirAjedrez(entrenar: false, pagina: .clases); return }
         if SalaAjedrez.esProfesor(n) { typing = false; abrirAjedrez(entrenar: false, pagina: .profesor); return }
         if let a = SalaAjedrez.orden(n) { typing = false; abrirAjedrez(entrenar: a); return }
@@ -335,7 +336,7 @@ struct ContentView: View {
     }
 
     private func abrirAjedrez(entrenar: Bool, pagina: SalaAjedrez.Pagina = .sala) {
-        let t = (pagina == .clases ? ["A clase.", "Hoy toca aprender.", "Abro el aula."] : pagina == .profesor ? ["Veamos sus partidas.", "A repasar sus partidas."] : ["Voy a la sala de partidas.", "A mi mesa de ajedrez.", "Me siento a jugar."]).randomElement()!
+        let t = (pagina == .clases ? ["A clase.", "Hoy toca aprender.", "Abro el aula."] : pagina == .repertorio ? ["A repasar sus aperturas.", "Abro su repertorio."] : pagina == .profesor ? ["Veamos sus partidas.", "A repasar sus partidas."] : ["Voy a la sala de partidas.", "A mi mesa de ajedrez.", "Me siento a jugar."]).randomElement()!
         bubble = t; Voice.shared.say(t)
         entrenarAjedrez = entrenar
         paginaAjedrez = pagina

@@ -6,7 +6,7 @@
    Hay que llamarlo dentro de un toque: Safari solo deja sonar así. Los dos primeros parámetros son rutas desde la página.
    La página carga: motor.js, voz/voz.js, clases/tres/guion.js, sonido.js, reproductor.js y visor.js (para solo publicados, basta con
    guion.js, sonido.js, reproductor.js y visor.js; las clases planas 1 y 2 necesitan además piezas.js y clases/dibujo.js).
-     Visor.adelantar(guion, inicio)  va haciendo su voz para que empiece al momento (inicio: solo el principio) · Visor.voz()  va cargando la voz */
+     Visor.adelantar(guion, inicio)  va haciendo su voz para que empiece al momento (inicio: solo el principio) · Visor.preparar()  al abrir la página */
 (function (root) {
 'use strict';
 const BASE = document.currentScript.src.replace(/[^/]*$/, '');
@@ -94,14 +94,14 @@ async function abrir(opc) {
   } catch (e) {
     console.warn('vídeo:', e && e.message); if (mio !== ped) return; const q = o;
     if (q.fallo) { cerrar(); q.fallo(e); return; }
-    aviso(navigator.onLine === false ? 'No hay conexión. Este vídeo necesita internet la primera vez.' : 'No he podido abrir el vídeo en este aparato. Cierre otras pestañas y pruebe otra vez.');
+    aviso(navigator.onLine === false ? 'No hay conexión. Este vídeo necesita internet la primera vez.' : 'No he podido abrir el vídeo en este aparato. A veces basta con cerrar otras pestañas.');
   }
 }
 function lienzo(w, h) { if (U.lienzo.width !== w) { U.lienzo.width = w; U.lienzo.height = h; } }
 function cerrar() { ped++; const q = o, v = visto; o = null; grabando = false; R.cerrar(); U.audio.removeAttribute('src'); despierta(false); U.d.hidden = true; document.documentElement.style.overflow = ''; if (q && q.alCerrar) q.alCerrar(v); }
 /* Guardar: solo si él lo pide. Se graba mientras se reproduce, así que tarda lo que dura */
 async function guardar() {
-  if (!R.estado() || grabando) return; const mio = ped; grabando = true; mandos(false); U.baja.setAttribute('aria-label', 'Guardando…'); aviso('Guardando el vídeo: déjelo hasta el final.'); setTimeout(() => { if (mio === ped && grabando) decir(''); }, 3500);
+  if (!R.estado() || grabando) return; const mio = ped; grabando = true; mandos(false); U.baja.setAttribute('aria-label', 'Guardando…'); aviso('Guardando el vídeo: tarda lo que dura.'); setTimeout(() => { if (mio === ped && grabando) decir(''); }, 3500);
   const nombre = (o.nombre || o.titulo || 'video').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').toLowerCase().replace(/^-|-$/g, ''), b = await R.grabar().catch(e => { console.warn('guardar:', e && e.message); return null; });
   if (mio !== ped) return; grabando = false; mandos(true); U.baja.setAttribute('aria-label', 'Guardar este vídeo en el móvil');
   if (!b) return aviso('Este aparato no deja guardar el vídeo.');
@@ -112,5 +112,7 @@ async function guardar() {
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); aviso('Vídeo guardado en Descargas.');
 }
-root.Visor = { abrir, cerrar: () => { if (U && !U.d.hidden) cerrar(); }, voz, adelantar: (guion, inicio) => { if (piper) root.Reproductor3D.adelantar(guion, piper, inicio); else { root.Reproductor3D.adelantar(); voz().then(p => root.Reproductor3D.adelantar(guion, p, inicio)).catch(() => {}); } }, estado: () => R && U && !U.d.hidden ? Object.assign({ aviso: U.espera.hidden ? '' : U.txt.textContent }, R.estado()) : null };
+/* Al abrir una página con vídeos hechos aquí: deja lista la gráfica, y la voz solo si ya está guardada (no descarga 57 MB sin que él pida un vídeo) */
+async function preparar() { root.Reproductor3D.adelantar(); try { if (await caches.match(BASE + 'voz/es-carlfm-x-low.onnx', { ignoreSearch: true })) await voz(); } catch (e) {} }
+root.Visor = { abrir, preparar, cerrar: () => { if (U && !U.d.hidden) cerrar(); }, voz, adelantar: (guion, inicio) => { if (piper) root.Reproductor3D.adelantar(guion, piper, inicio); else { root.Reproductor3D.adelantar(); voz().then(p => root.Reproductor3D.adelantar(guion, p, inicio)).catch(() => {}); } }, estado: () => R && U && !U.d.hidden ? Object.assign({ aviso: U.espera.hidden ? '' : U.txt.textContent }, R.estado()) : null };
 })(self);

@@ -1,5 +1,86 @@
 [
  {
+  "v": "0.70.0",
+  "fecha": "2026-12-23",
+  "mejoras": [
+   {
+    "id": "0.70.0-1",
+    "tipo": "funcionalidad",
+    "titulo": "Los vídeos, al instante",
+    "detalle": "Lo pidió Juan: un reproductor dentro del profesor. Los vídeos empiezan enseguida, con barra para moverse, y no se descarga ninguno salvo que usted toque el botón de guardar.",
+    "probar": "En Clases, toque cualquiera. En Partidas, abra una y toque «Ver el vídeo de la partida»."
+   },
+   {
+    "id": "0.70.0-2",
+    "tipo": "funcionalidad",
+    "titulo": "Por qué está mal y qué idea le faltó",
+    "detalle": "Lo pidió Juan: al explicarle una partida ya no le pregunto qué haría. Le digo por qué falla su jugada, le enseño una o varias buenas y la idea que sigue cada una y la suya no.",
+    "probar": "Abra una partida analizada y toque «Vídeo» en un error."
+   },
+   {
+    "id": "0.70.0-3",
+    "tipo": "funcionalidad",
+    "titulo": "Puzles de su partida, aparte",
+    "detalle": "Lo pidió Juan: las preguntas van en su propio vídeo, con posiciones de su partida, tiempo para pensar y la solución.",
+    "probar": "En una partida analizada, toque «Puzles de esta partida»."
+   }
+  ]
+ },
+ {
+  "v": "0.68.0",
+  "fecha": "2026-12-23",
+  "mejoras": [
+   {
+    "id": "0.68.0-1",
+    "tipo": "funcionalidad",
+    "titulo": "Su repertorio de aperturas",
+    "detalle": "Lo pidió Juan: uno fijo (Escocesa con blancas, Caro-Kann con negras y qué hacer contra lo demás) y otro para ir cambiando. 91 líneas elegidas mirando sus partidas y comprobadas con Stockfish, con el porqué de las jugadas, flechas y un vídeo en 3D de cada una. Cada apertura empieza por «Qué estudiar primero» (lo que más le juegan), «Te sirve en otras situaciones» y un vídeo resumen. Puede añadir las suyas y pasar una apertura de un grupo a otro.",
+    "probar": "Abra el profesor, pestaña «Repertorio», toque «Caro-Kann» y una línea: «▶ Vídeo 3D» la explica."
+   },
+   {
+    "id": "0.68.0-2",
+    "tipo": "funcionalidad",
+    "titulo": "Practicar el repertorio",
+    "detalle": "Yo muevo por el rival y él contesta en el tablero. Lo que falla vuelve pronto; lo que acierta, a los 1, 3, 7, 16 y 35 días.",
+    "probar": "En «Repertorio», pulse «Practicar 5 líneas»."
+   },
+   {
+    "id": "0.68.0-3",
+    "tipo": "funcionalidad",
+    "titulo": "Dónde se sale de su repertorio",
+    "detalle": "Comparo las partidas guardadas en el aparato con el repertorio: en qué jugada se sale, cuántas veces y cuántos puntos saca, y qué le juegan que aún no está.",
+    "probar": "Con partidas ya traídas, mire «En tus partidas» al final de «Repertorio»."
+   }
+  ]
+ },
+ {
+  "v": "0.67.0",
+  "fecha": "2026-12-23",
+  "mejoras": [
+   {
+    "id": "0.67.0-1",
+    "tipo": "funcionalidad",
+    "titulo": "La teoría del ajedrez",
+    "detalle": "Lo pidió Juan: una pestaña nueva en el profesor con 31 temas de jaques mate, finales, aperturas, táctica y estrategia. Cada uno se cuenta en un vídeo corto en 3D y también paso a paso, a su ritmo.",
+    "probar": "En el profesor, toque «Teoría», abra «Lucena: el puente» y pulse «Vídeo» o «Siguiente»."
+   },
+   {
+    "id": "0.67.0-2",
+    "tipo": "funcionalidad",
+    "titulo": "Practique lo aprendido",
+    "detalle": "Cada tema tiene ejercicios en un tablero que se toca o se arrastra. En los finales y los mates juega contra Stockfish: si una jugada estropea la posición, se lo digo y la pieza vuelve. Guardo lo que ya ha resuelto.",
+    "probar": "Abra «Rey y torre», pulse «Practicar» y dé mate."
+   },
+   {
+    "id": "0.67.0-3",
+    "tipo": "iniciativa",
+    "titulo": "Le recomiendo un tema",
+    "detalle": "Arriba de la lista le propongo el tema que trabaja el fallo que más se le repite en sus partidas analizadas y que aún no ha practicado.",
+    "probar": "Analice alguna partida y vuelva a «Teoría»: el primer tema dice por qué se lo recomiendo."
+   }
+  ]
+ },
+ {
   "v": "0.66.0",
   "fecha": "2026-12-23",
   "mejoras": [
