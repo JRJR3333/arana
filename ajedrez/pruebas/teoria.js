@@ -7,7 +7,7 @@ const M = require(A + '/motor.js'), P = require(A + '/profesor.js'), G = require
 let fallos = 0; const mal = m => { fallos++; console.log('✗', m); };
 const jugar = (pos, s) => { const ls = M.legal(pos), q = s.split(' ')[0].replace(/[+#]/g, ''), m = ls.find(x => M.san(pos, x, ls).replace(/[+#]/g, '') === q); if (!m) throw new Error(`jugada ilegal ${s} en ${pos.fen()}`); const san = M.san(pos, m, ls); if (/#/.test(s) !== /#/.test(san)) throw new Error(`${s} debería escribirse ${san}`); pos.make(m); return m; };
 const inicio = p => { const pos = new M.Pos(T.esFen(p) ? p : undefined); if (!T.esFen(p)) for (const s of T.jugadas(p)) jugar(pos, s); return pos; };
-const marcadas = [], pract = [], ids = new Set(), DIR = A + '/teoria/', sinVideo = process.argv.includes('--sin-video');
+const mapas = [], marcadas = [], pract = [], ids = new Set(), DIR = A + '/teoria/', sinVideo = process.argv.includes('--sin-video');
 for (const t of T.TEMAS) {
   if (ids.has(t.id)) mal(`${t.id}: repetido`); ids.add(t.id);
   if (!T.GRUPOS.some(g => g.id === t.grupo)) mal(`${t.id}: grupo desconocido`);
@@ -28,6 +28,14 @@ for (const t of T.TEMAS) {
       if (p.haz === 'linea') { const s = T.jugadas(p.sol); let k = 0; for (const x of s) { const mia = pos.side === yo; jugar(pos, x); if (mia) k++; } if (!k) mal(`${t.id}: práctica sin jugadas suyas`); if (pos.side === yo) mal(`${t.id}: «${p.t}» acaba con una jugada del rival`); }
       else if (!['mate', 'corona', 'tablas'].includes(p.haz)) mal(`${t.id}: práctica «${p.haz}»`);
     }
+    if (t.mapa) {
+      const vals = []; mapas.push({ id: t.id, yo: t.yo, vals });
+      for (const [j, pct, valor, quiere, linea, haz] of t.mapa.filas) {
+        const pos = inicio(t.mapa.base); if (pos.side === t.yo) mal(`${t.id}: en el mapa tiene que tocarle al rival`);
+        if (T.jugadas(linea)[0] !== j) mal(`${t.id}: la línea del mapa no empieza por ${j}`); if (!['mejor', 'normal', 'floja'].includes(valor) || !(pct >= 0) || !quiere || !haz) mal(`${t.id}: fila del mapa incompleta (${j})`);
+        T.jugadas(linea).forEach((s, i) => { jugar(pos, s); if (i === 0) vals.push({ j, valor, fen: pos.fen() }); }); vals[vals.length - 1].fin = pos.fen(); vals[vals.length - 1].finLado = pos.side;
+      }
+    }
   } catch (e) { mal(`${t.id}: ${e.message}`); }
 }
 const fin = () => { console.log(fallos ? `${fallos} fallos` : `Teoría bien: ${T.TEMAS.length} temas, ${pract.length} prácticas, ${marcadas.length} jugadas con nota.`); process.exit(fallos ? 1 : 0); };
@@ -47,6 +55,12 @@ if (!process.argv.includes('--sf')) fin();
     const pos = new M.Pos(fen), v = await val(fen);
     if (p.haz === 'linea') for (const x of T.jugadas(p.sol)) { const f = pos.fen(), mia = pos.side === yo, m = jugar(pos, x); if (mia) { const a = await val(f), d = -(await val(pos.fen())); if (P.ganarPct(Math.max(-2000, Math.min(2000, a))) - P.ganarPct(Math.max(-2000, Math.min(2000, d))) > 6) mal(`${id}: en «${p.t}», ${x} no es buena: de ${a} a ${d}`); } }
     else console.log(`  ${id} · ${p.haz} · ${p.t}: ${v}`);
+  }
+  // el mapa: ninguna respuesta «floja» puede ser mejor para el rival que una «mejor», y nuestra línea no puede dejarnos peor que -0,6
+  for (const { id, yo, vals } of mapas) {
+    for (const x of vals) { x.v = await val(x.fen); const f = await val(x.fin); x.f = x.finLado === yo ? f : -f; if (x.f < -60) mal(`${id}: la línea del mapa contra ${x.j} nos deja en ${x.f}`); }
+    console.log(`  ${id} · mapa: ${vals.map(x => `${x.j} ${x.valor} ${x.v}→${x.f}`).join(' · ')}`);
+    const m = Math.max(...vals.filter(x => x.valor === 'mejor').map(x => x.v)), fl = Math.min(...vals.filter(x => x.valor === 'floja').map(x => x.v)); if (fl < m) mal(`${id}: una «floja» (${fl}) sale mejor que una «mejor» (${m})`);
   }
   ch.kill(); fin();
 })();

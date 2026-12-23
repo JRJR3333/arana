@@ -33,10 +33,10 @@ h2{font-size:20px; margin:24px 0 2px} h2:first-child{margin-top:8px}
 .barra h1{flex:1; min-width:0; font-size:20px; line-height:1.2; margin:0}
 .barra h1 small{display:block; font-size:14px; font-weight:400; color:var(--muted); margin-top:2px}
 .ib{border:1px solid var(--line); background:none; border-radius:10px; min-width:44px; height:44px; padding:0 12px; font-size:18px}
-.modos{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:4px; background:rgba(255,255,255,.06); border-radius:12px; padding:4px; margin:0 0 12px}
+.modos{display:grid; grid-auto-flow:column; grid-auto-columns:auto; gap:4px; background:rgba(255,255,255,.06); border-radius:12px; padding:4px; margin:0 0 12px}
 .modos button{border:0; background:none; border-radius:9px; min-height:44px; font-size:15px; padding:0 4px}
 .modos button[aria-pressed=true]{background:var(--cyan); color:var(--home); font-weight:600}
-#tablero{width:100%; max-width:min(100%,max(300px,calc(100dvh - 420px))); margin:0 auto}
+#tablero{scroll-margin:112px 0 0; width:100%; max-width:min(100%,max(300px,calc(100dvh - 420px))); margin:0 auto}
 .titulo{font-weight:700; font-size:17px; margin:12px 0 4px}
 .titulo em{font-style:normal; font-size:13px; font-weight:700; color:var(--home); background:var(--cyan); border-radius:6px; padding:3px 7px; margin-right:6px; vertical-align:2px}
 .titulo em.r{background:var(--red)} .titulo em.v{background:var(--green)}
@@ -55,6 +55,13 @@ h2{font-size:20px; margin:24px 0 2px} h2:first-child{margin-top:8px}
 .ejs{display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px}
 .ejs button{flex:1 1 140px; border:1px solid var(--line); background:none; border-radius:10px; min-height:44px; padding:6px 10px; font-size:14px; text-align:left}
 .ejs button[aria-pressed=true]{border-color:var(--cyan); background:rgba(94,232,255,.12)}
+.mapa{margin-top:12px}
+.mapa button{display:flex; align-items:center; gap:10px; width:100%; min-height:48px; text-align:left; background:var(--card); border:1px solid transparent; border-radius:10px; padding:8px 12px; margin:0 0 6px}
+.mapa button[aria-pressed=true]{border-color:var(--cyan)}
+.mapa b{flex:1; font-size:16px}
+.mapa span{font-size:14px; color:var(--muted)}
+.mapa em{font-style:normal; font-size:14px; min-width:76px; text-align:right}
+.mapa em.mejor{color:var(--red)} .mapa em.normal{color:var(--amber)} .mapa em.floja{color:var(--green)}
 #pVideo{text-align:center}
 #cv{display:block; width:auto; max-width:100%; height:calc(100dvh - 300px); min-height:360px; aspect-ratio:9/16; margin:0 auto; border-radius:12px; object-fit:contain; touch-action:manipulation; background:#0e131d}
 </style>
@@ -69,7 +76,7 @@ h2{font-size:20px; margin:24px 0 2px} h2:first-child{margin-top:8px}
   <div id="ficha" hidden>
     <div class="barra"><button class="ib" id="volver" aria-label="Volver a la lista de temas">‹</button><h1 id="fTit"></h1></div>
     <div class="modos" id="modos" role="group" aria-label="Cómo verlo">
-      <button data-m="video">Vídeo</button><button data-m="pasos">Paso a paso</button><button data-m="practica">Practicar</button>
+      <button data-m="video">Vídeo</button><button data-m="pasos">Paso a paso</button><button data-m="mapa">Mapa</button><button data-m="practica">Practicar</button>
     </div>
     <section id="pVideo" hidden>
       <canvas id="cv" width="1080" height="1920" aria-label="Vídeo del tema: toque para pausar o seguir"></canvas>
@@ -81,6 +88,7 @@ h2{font-size:20px; margin:24px 0 2px} h2:first-child{margin-top:8px}
       <div id="tablero"></div>
       <div aria-live="polite"><p class="titulo" id="tTit"></p><p class="dice" id="tTxt"></p><p class="fijate" id="tFij"></p></div>
       <ul class="resumen" id="tRes" hidden></ul>
+      <div class="mapa" id="tMapa" hidden></div>
       <div class="fila" id="bPasos"><button class="btn" id="pAtras">Atrás</button><button class="btn si" id="pSig">Siguiente</button></div>
       <div class="fila" id="bPrac"><button class="btn" id="eOtra">Empezar de nuevo</button><button class="btn" id="ePista">Pista</button><button class="btn si" id="eSig" hidden>Siguiente</button></div>
     </section>
@@ -142,16 +150,16 @@ const minis = () => $('#lista').querySelectorAll('.tema').forEach(b => mini(b.qu
 /* ───── La ficha de un tema ───── */
 let tema = null, modo = '', arriba = 0, turno = 0, clases = null;
 const tab = new TableroVivo($('#tablero'), { alMover: u => ejercicio.jugada(u) });
-const hayVideo = t => !!t.escenas && !(t.clase && clases && clases.includes(t.clase));   // si ya hay una clase de ese tema, el vídeo es la clase
+const hayVideo = t => !!t.escenas && !(t.videoClase && clases && clases.includes(t.clase));   // videoClase: su vídeo es esa clase, en cuanto esté publicada
 async function abrir(id, m) {
   const t = T.TEMAS.find(x => x.id === id); if (!t) return;
   if (!tema) { arriba = scrollY; history.pushState({ tema: id }, ''); } tema = t;
   $('#indice').hidden = true; $('#ficha').hidden = false; scrollTo(0, 0);
   $('#fTit').innerHTML = `${esc(t.titulo)}<small>${esc(t.nombre)}</small>`;
-  $('#modos [data-m=video]').hidden = !hayVideo(t); $('#modos [data-m=pasos]').hidden = !t.escenas; $('#modos').hidden = !t.escenas;
+  $('#modos [data-m=video]').hidden = !hayVideo(t); $('#modos [data-m=pasos]').hidden = !t.escenas; $('#modos [data-m=mapa]').hidden = !t.mapa; $('#modos').hidden = !t.escenas;
   $('#enlaces').innerHTML = (t.clase && (!clases || clases.includes(t.clase)) ? `<a class="btn vid" data-ir="clases.html" data-q="n=${t.clase}">▶ Ver la clase en vídeo</a>` : '') + (t.repertorio && document.querySelector('.nv a[href^="repertorio"]') ? `<a class="btn" data-ir="repertorio.html" data-q="ap=${t.repertorio}">Ver en mi repertorio</a>` : '');
   $('#enlaces').querySelectorAll('a').forEach(a => { a.href = enlace(a.dataset.ir, a.dataset.q); a.style.cssText = 'display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;color:' + (a.classList.contains('vid') ? '#1d0312' : 'inherit'); });
-  poner(m && (m !== 'video' || hayVideo(t)) && (m === 'practica' || t.escenas) ? m : t.escenas ? 'pasos' : 'practica');
+  poner(m && (m !== 'video' || hayVideo(t)) && (m === 'practica' || (m === 'mapa' ? t.mapa : t.escenas)) ? m : t.escenas ? 'pasos' : 'practica');
 }
 function cerrarFicha() { turno++; video.cerrar(); tema = null; $('#ficha').hidden = true; $('#indice').hidden = false; lista(); scrollTo(0, arriba); }
 $('#volver').onclick = () => { if (history.state && history.state.tema) history.back(); else cerrarFicha(); };
@@ -159,14 +167,15 @@ addEventListener('popstate', () => { if (tema) cerrarFicha(); });
 function poner(m) {
   modo = m; turno++; if (m !== 'video') video.cerrar();
   document.querySelectorAll('#modos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
-  $('#pVideo').hidden = m !== 'video'; $('#pTablero').hidden = m === 'video'; $('#ejs').hidden = $('#bPrac').hidden = m !== 'practica'; $('#bPasos').hidden = m !== 'pasos'; $('#tRes').hidden = true;
+  $('#pVideo').hidden = m !== 'video'; $('#pTablero').hidden = m === 'video'; $('#ejs').hidden = $('#bPrac').hidden = m !== 'practica'; $('#bPasos').hidden = m !== 'pasos'; $('#tRes').hidden = true; $('#tMapa').hidden = m !== 'mapa';
   tab.girar(tema.yo === 1);
-  if (m === 'video') video.abrir(tema.id); else if (m === 'pasos') pasos.empezar(); else ejercicio.empezar(Math.max(0, tema.practicas.findIndex((_, i) => !hechoDe(tema.id).ok.includes(i))));
+  if (m === 'video') video.abrir(tema.id); else if (m === 'pasos') pasos.empezar(); else if (m === 'mapa') mapa.empezar(); else ejercicio.empezar(Math.max(0, tema.practicas.findIndex((_, i) => !hechoDe(tema.id).ok.includes(i))));
 }
 document.querySelectorAll('#modos button').forEach(b => { b.onclick = () => poner(b.dataset.m); });
 function decir(tit, txt, fij, tono, clase) { $('#tTit').innerHTML = tit; $('#tTxt').textContent = txt; $('#tTxt').className = 'dice' + (clase ? ' ' + clase : ''); $('#tFij').textContent = fij || ''; }
 
 /* ───── Paso a paso: los mismos golpes del vídeo, al ritmo de quien lee ───── */
+const ideas = l => { $('#tRes').innerHTML = l.map(([a, b]) => `<li><b>${esc(a)}</b><span>${esc(b)}</span></li>`).join(''); $('#tRes').hidden = false; };
 const pasos = {
   P: [], k: 0,
   empezar() { const E = G.construir(Object.assign({}, T.guion(tema, M), { escenas: tema.escenas })); this.P = E.flatMap(e => { let fen = e.fen, ult = e.ult; return e.golpes.map(g => { const x = { e, g, fen, ult }; const p = new M.Pos(fen); for (const m of g.movs) { p.make(M.parseUci(p, m.u)); ult = m.u; } fen = p.fen(); return x; }); }); this.ver(0); },
@@ -174,11 +183,11 @@ const pasos = {
     const mi = ++turno; this.k = k; $('#pAtras').disabled = k === 0;
     if (k >= this.P.length) {   // al final, las tres ideas
       apuntar(tema.id, x => { x.visto = 1; }); decir('Quédese con esto', '', ''); $('#tTxt').className = ''; tab.senalar([]);
-      $('#tRes').innerHTML = tema.resumen.map(([a, b]) => `<li><b>${esc(a)}</b><span>${esc(b)}</span></li>`).join(''); $('#tRes').hidden = false; $('#pSig').textContent = 'Practicar'; return;
+      ideas(tema.resumen); $('#pSig').textContent = 'Practicar'; return;
     }
     $('#tRes').hidden = true; $('#pSig').textContent = 'Siguiente';
     const { e, g, fen, ult } = this.P[k];
-    decir(`<em class="${e.tono}">${esc(e.truco)}</em>${esc(e.titulo)}`, limpio(g.voz), e.fijate ? 'Fíjate: ' + e.fijate : ''); tab.poner(fen, { ultima: ult });
+    decir(`<em class="${e.tono}">${esc(e.truco)}</em>${esc(e.titulo)}`, g.lista ? '' : limpio(g.voz), e.fijate ? 'Fíjate: ' + e.fijate : ''); tab.poner(fen, { ultima: ult }); if (g.lista) { $('#tTxt').className = ''; ideas(g.lista); }
     if (g.movs.length) await espera(450);
     for (const m of g.movs) { if (mi !== turno || !(await tab.mover(m.u, 380))) return; await espera(380); }
     if (mi === turno) tab.senalar(g.grupos.flat().map(s => s.tipo === 'flecha' ? `${s.de}-${s.a} ${s.c}` : `${s.s} ${s.c}`));
@@ -186,6 +195,23 @@ const pasos = {
 };
 $('#pSig').onclick = () => pasos.k >= pasos.P.length ? poner('practica') : pasos.ver(pasos.k + 1);
 $('#pAtras').onclick = () => pasos.ver(Math.max(0, pasos.k - 1));
+
+/* ───── Mapa de una apertura: cada respuesta del rival, cuánto se la juegan, qué quiere y qué hacer ───── */
+const VALOR = { mejor: 'Buena', normal: 'Normal', floja: 'Floja' };
+const mapa = {
+  empezar() {
+    const { pos, u } = posDe(tema.mapa.base), sans = tema.mapa.base.split(' '), num = `${(sans.length >> 1) + 1}${pos.side ? '…' : '.'}`; this.num = num;
+    tab.poner(pos.fen(), { ultima: u }); decir('¿Qué le puede jugar el rival?', 'Toque una respuesta para ver qué busca y qué hacer.', `Los porcentajes salen de ${tema.mapa.de}.`);
+    $('#tMapa').innerHTML = tema.mapa.filas.map(([j, pct, v], i) => `<button data-i="${i}" aria-pressed="false"><b>${num}${esc(P.sanES(j))}</b><span>${pct ? pct + ' %' : 'rara'}</span><em class="${v}">${VALOR[v]}</em></button>`).join('');
+    $('#tMapa').querySelectorAll('button').forEach(b => { b.onclick = () => this.ver(+b.dataset.i); });
+  },
+  async ver(i) {
+    const mi = ++turno, [j, , , quiere, linea, haz] = tema.mapa.filas[i], { pos, u } = posDe(tema.mapa.base);
+    $('#tMapa').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i));
+    decir(`${this.num}${esc(P.sanES(j))}`, haz, `Qué quiere él: ${quiere}`); tab.poner(pos.fen(), { ultima: u }); $('#tablero').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); await espera(300);
+    for (const s of T.jugadas(linea)) { if (mi !== turno || !(await tab.mover(M.uci(legalDe(tab.pos, s)), 380))) return; await espera(420); }
+  }
+};
 
 /* ───── Stockfish en su hilo, para jugar los finales y los mates ───── */
 let sf = null;
@@ -286,7 +312,7 @@ lista(); [150, 600].forEach(t => setTimeout(minis, t));   // las piezas son imá
 fetch('clases/indice.json', { cache: 'no-cache' }).then(r => r.json()).then(ix => { clases = ix.map(c => c.n); }).catch(() => {}).then(() => { if (Q.get('t')) abrir(Q.get('t'), Q.get('m')); });
 // los 60 últimos análisis de sus partidas, para recomendarle un tema
 self.Partidas.analisis().then(a => { analisis = (a || []).filter(e => e && !e.vacia).sort((x, y) => (y.jugada || 0) - (x.jugada || 0)).slice(0, 60); if (analisis.length && !tema) lista(); }).catch(() => {});
-window.__teoria = { abrir, poner, tab, ejercicio, pasos, video };
+window.__teoria = { abrir, poner, tab, ejercicio, pasos, mapa, video };
 </script>
 </body>
 </html>
