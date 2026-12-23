@@ -18,7 +18,7 @@ struct ContentView: View {
     // 0.28.0: la sala de ajedrez (la araña juega y su cerebro evoluciona)
     @State private var showAjedrez = false
     @State private var entrenarAjedrez = false
-    @State private var profesorAjedrez = false
+    @State private var paginaAjedrez = SalaAjedrez.Pagina.sala
     @State private var key = Keychain.load()
     @State private var ghToken = Keychain.load(account: Peticiones.cuenta)
     @StateObject private var ear = Listener()
@@ -65,6 +65,7 @@ struct ContentView: View {
                 VStack(spacing: typing ? 8 : 18) {
                     HStack(spacing: 18) { Spacer()
                         Button { abrirAjedrez(entrenar: false) } label: { Image(systemName: "checkerboard.rectangle").font(.title2) }.accessibilityLabel("Ajedrez")
+                        Button { abrirAjedrez(entrenar: false, pagina: .clases) } label: { Image(systemName: "graduationcap").font(.title2) }.accessibilityLabel("Clases de ajedrez")
                         Button { showSettings = true } label: { Image(systemName: "gearshape").font(.title2) } }
                         .foregroundStyle(.white.opacity(0.8)).padding(.horizontal)
                     Spacer(minLength: 0)
@@ -131,8 +132,8 @@ struct ContentView: View {
         .sheet(isPresented: $showSettings) { settings }
         .sheet(isPresented: $showCharla) { NavigationStack { charlaView } }
         .fullScreenCover(isPresented: $showAjedrez) {
-            SalaAjedrez(entrenar: entrenarAjedrez, profesor: profesorAjedrez,
-                        cerrar: { showAjedrez = false; bubble = profesorAjedrez ? "Fin de la lección. A seguir practicando." : "He vuelto de la sala. Mis arañas me esperan allí." },
+            SalaAjedrez(entrenar: entrenarAjedrez, pagina: paginaAjedrez,
+                        cerrar: { showAjedrez = false; bubble = paginaAjedrez != .sala ? "Fin de la lección. A seguir practicando." : "He vuelto de la sala. Mis arañas me esperan allí." },
                         hito: { t in Memory.addThread(); hilos = UserDefaults.standard.integer(forKey: "arana.hilos"); bubble = "Hito de ajedrez: \(t)." })
         }
         .task { await vida() }
@@ -309,7 +310,8 @@ struct ContentView: View {
         Charla.shared.apuntar(t, deUsted: true)
         let n = Self.normal(t)
         if Charla.esOrden(n) { typing = false; showCharla = true; bubble = "Aquí tiene nuestra charla."; return }
-        if SalaAjedrez.esProfesor(n) { typing = false; abrirAjedrez(entrenar: false, profesor: true); return }
+        if SalaAjedrez.esClases(n) { typing = false; abrirAjedrez(entrenar: false, pagina: .clases); return }
+        if SalaAjedrez.esProfesor(n) { typing = false; abrirAjedrez(entrenar: false, pagina: .profesor); return }
         if let a = SalaAjedrez.orden(n) { typing = false; abrirAjedrez(entrenar: a); return }
         if let m = Movimiento.desde(n) { typing = false; Task { await mover(m) }; return }
         // 0.44.0 (#46): «aprende a …» va directo a Claude; «aprende» a secas, le pregunto qué
@@ -332,11 +334,11 @@ struct ContentView: View {
         }
     }
 
-    private func abrirAjedrez(entrenar: Bool, profesor: Bool = false) {
-        let t = (profesor ? ["Veamos sus partidas.", "A repasar sus partidas."] : ["Voy a la sala de partidas.", "A mi mesa de ajedrez.", "Me siento a jugar."]).randomElement()!
+    private func abrirAjedrez(entrenar: Bool, pagina: SalaAjedrez.Pagina = .sala) {
+        let t = (pagina == .clases ? ["A clase.", "Hoy toca aprender.", "Abro el aula."] : pagina == .profesor ? ["Veamos sus partidas.", "A repasar sus partidas."] : ["Voy a la sala de partidas.", "A mi mesa de ajedrez.", "Me siento a jugar."]).randomElement()!
         bubble = t; Voice.shared.say(t)
         entrenarAjedrez = entrenar
-        profesorAjedrez = profesor
+        paginaAjedrez = pagina
         showAjedrez = true
     }
 

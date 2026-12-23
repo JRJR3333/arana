@@ -1,5 +1,32 @@
 [
  {
+  "v": "0.66.0",
+  "fecha": "2026-12-23",
+  "mejoras": [
+   {
+    "id": "0.66.0-1",
+    "tipo": "funcionalidad",
+    "titulo": "Un botón para las clases",
+    "detalle": "Lo pidió Juan: junto al botón del ajedrez hay un birrete que abre las clases directamente. Dentro, unas pestañas llevan a Partidas y a Clases.",
+    "probar": "Toque el birrete de arriba a la derecha. También vale decir «clases de ajedrez»."
+   },
+   {
+    "id": "0.66.0-2",
+    "tipo": "iniciativa",
+    "titulo": "Sus partidas, al día solas",
+    "detalle": "Lo pidió Juan: una vez al día, al abrirme, traigo sus partidas nuevas de chess.com, y también cada vez que abre el profesor o pulsa «Traer nuevas». Quedan guardadas en su aparato.",
+    "probar": "Juegue una partida, abra el profesor y mire que sale la primera de la lista."
+   },
+   {
+    "id": "0.66.0-3",
+    "tipo": "funcionalidad",
+    "titulo": "Elija de cuándo",
+    "detalle": "Lo pidió Juan: 7 días, 1 mes, 90 días, 1 año, 3 años o siempre. Para ese periodo le digo cuántas gana, cómo le va con cada apertura y qué fallos repite. El análisis se puede parar y seguir otro día.",
+    "probar": "En el profesor, toque «90 días» y luego «Analizar»."
+   }
+  ]
+ },
+ {
   "v": "0.65.0",
   "fecha": "2026-12-23",
   "mejoras": [
