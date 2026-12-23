@@ -884,6 +884,7 @@ const MOVE_NAMES={dance:'Bailar',walk:'Dar un paseo',spin:'Dar una vuelta',jump:
 function chessCmd(l){
   // 0.61.0: el profesor (ajedrez/profesor.html) revisa las partidas de Juan en chess.com y le explica sus errores
   if(/\b(clase|leccion|clases|lecciones) de ajedrez\b/.test(l)) return 'clases';   // 0.66.0
+  if(/\brepertorio de (ajedrez|aperturas)\b|\bmis aperturas\b|^(abre |ensename |practica |practicar )?(el |mi )?repertorio$/.test(l)) return 'repertorio';   // 0.68.0
   if(/\b(profesor de ajedrez|profe de ajedrez|(analiza|revisa|mira|corrige)\w* (mi|mis|la|las) (ultima |ultimas )?partidas?|mis partidas|partidas nuevas|mis (errores|fallos)( de| en| al)? ajedrez|ensename (a jugar )?(al )?ajedrez|chess ?com)\b/.test(l)) return 'profe';
   if(/^(vamos a |a )?(entrena|entrenar|entrenate|ponte a entrenar)( (al|el) ajedrez| tus aranas)?$/.test(l)) return 'train';
   if(/\bajedrez\b|\bsala de partidas\b/.test(l)&&!/\b(que es|historia|reglas de)\b/.test(l)) return /\bentren/.test(l)?'train':'open';
@@ -892,11 +893,11 @@ function chessCmd(l){
 function openChess(train){
   if(document.getElementById('ajz')) return;
   try{ closeSheet(); }catch(e){}
-  const clases=train==='clases', profe=clases||train==='profe';
-  const t=clases?pick(['A clase.','Hoy toca aprender.','Abro el aula.']):profe?pick(['Veamos sus partidas.','Saco el tablero de las lecciones.','A repasar sus partidas.']):pick(['Voy a la sala de partidas.','A mi mesa de ajedrez.','Me siento a jugar.']); say(t); speak(t);
+  const clases=train==='clases', rep=train==='repertorio', profe=clases||rep||train==='profe';
+  const t=clases?pick(['A clase.','Hoy toca aprender.','Abro el aula.']):rep?pick(['A repasar sus aperturas.','Abro su repertorio.']):profe?pick(['Veamos sus partidas.','Saco el tablero de las lecciones.','A repasar sus partidas.']):pick(['Voy a la sala de partidas.','A mi mesa de ajedrez.','Me siento a jugar.']); say(t); speak(t);
   hideAtEdge();
-  setTimeout(()=>{ const f=document.createElement('iframe'); f.id='ajz'; f.title=clases?'Clases de ajedrez':profe?'Profesor de ajedrez':'Sala de partidas';
-    f.src='ajedrez/'+(clases?'clases.html':profe?'profesor.html':'')+'?plat='+(PLAT==='ios'?'iphone':PLAT)+(train===true?'&entrenar=1':''); document.body.appendChild(f); try{ f.focus(); }catch(e){} },650);
+  setTimeout(()=>{ const f=document.createElement('iframe'); f.id='ajz'; f.title=clases?'Clases de ajedrez':rep?'Repertorio de ajedrez':profe?'Profesor de ajedrez':'Sala de partidas';
+    f.src='ajedrez/'+(clases?'clases.html':rep?'repertorio.html':profe?'profesor.html':'')+'?plat='+(PLAT==='ios'?'iphone':PLAT)+(train===true?'&entrenar=1':''); document.body.appendChild(f); try{ f.focus(); }catch(e){} },650);
 }
 function closeChess(){
   const f=document.getElementById('ajz'); if(!f) return; f.remove(); goHome();
@@ -1487,7 +1488,7 @@ async function interpret(raw){
   if(/^(?:muchas |mil |pues )?gracias(?: arana| de verdad| majo| crack)?$/.test(l)){ const t=pick(['A usted.','Es un honor.','Siempre a su servicio.','No hay de qué. Me inclino.']); bow(); say(t,2600); speak(t); logEv('answer',null,l); return; }
   // 0.23.0: lo que hago con el cuerpo (bailar, pasear, seguirle…), gratis y sin cerebro
   // 0.24.0: «vamos a jugar al ajedrez», «entrena»… abre la sala de partidas, gratis y sin cerebro
-  const cz=chessCmd(l); if(cz){ logEv('answer',null,l); return openChess(cz==='profe'||cz==='clases'?cz:cz==='train'); }
+  const cz=chessCmd(l); if(cz){ logEv('answer',null,l); return openChess(['profe','clases','repertorio'].includes(cz)?cz:cz==='train'); }
   const mv=moveCmd(l); if(mv){ logEv('answer',null,l); return runMove(mv); }
   // 0.23.0: que me pregunte cosas
   if(/\b(preguntame|hazme (una )?pregunta(s)?|pregunta(me)? algo|quiero que me preguntes|conoceme)\b/.test(l)) return askQuestion(true);
