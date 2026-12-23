@@ -7,7 +7,7 @@ import UserNotifications
 /// La sala habla con la app por window.webkit.messageHandlers.arana: «salir», «hito» (crece la telaraña) y «guardar» (copia de las arañas).
 struct SalaAjedrez: View {
     /// 0.61.0: el profesor (ajedrez/profesor.html). 0.66.0: las clases, con su propio botón (ajedrez/clases.html).
-    enum Pagina: String { case sala = "", profesor = "profesor.html", clases = "clases.html" }
+    enum Pagina: String { case sala = "", profesor = "profesor.html", clases = "clases.html", repertorio = "repertorio.html" }
     var entrenar: Bool
     var pagina = Pagina.sala
     var cerrar: () -> Void
@@ -36,6 +36,12 @@ struct SalaAjedrez: View {
     /// 0.66.0: «clases de ajedrez», «lección de ajedrez»… abren las clases.
     static func esClases(_ n: String) -> Bool {
         ["clase de ajedrez", "clases de ajedrez", "leccion de ajedrez", "lecciones de ajedrez"].contains(where: { n.contains($0) })
+    }
+
+    /// 0.68.0: «mi repertorio», «repertorio de ajedrez», «mis aperturas»… abren el repertorio.
+    static func esRepertorio(_ n: String) -> Bool {
+        ["repertorio", "mi repertorio", "el repertorio", "abre mi repertorio", "abre el repertorio", "practicar repertorio", "practica mi repertorio"].contains(n)
+            || ["repertorio de ajedrez", "repertorio de aperturas", "mis aperturas"].contains(where: { n.contains($0) })
     }
 
     /// 0.61.0: «profesor de ajedrez», «revisa mis partidas», «mis errores de ajedrez», «chess.com»… abren el profesor.

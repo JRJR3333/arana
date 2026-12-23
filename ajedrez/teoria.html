@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090a14">
+<title>Teoría de ajedrez</title>
+<style>
+/* La teoría del profesor: mates, finales, aperturas, táctica y estrategia. Cada tema tiene su vídeo en 3D, su paso a paso
+   en el tablero y sus prácticas. El contenido está en teoria/temas.js; la cabecera y las pestañas las pone nav.js. */
+:root{--home:#090a14; --pink:#ff4fa3; --green:#3dff99; --cyan:#5ee8ff; --amber:#ffb340; --red:#ff4f6d; --ink:#fff; --muted:rgba(235,235,245,.68); --line:rgba(94,232,255,.22); --card:rgba(16,20,33,.94)}
+*{box-sizing:border-box}
+html,body{margin:0; min-height:100%; background:var(--home); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif; font-size:16px; -webkit-tap-highlight-color:transparent}
+button{font:inherit; color:inherit; cursor:pointer}
+:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+main{max-width:720px; margin:0 auto; padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 32px)}
+[hidden]{display:none!important}
+h2{font-size:20px; margin:24px 0 2px} h2:first-child{margin-top:8px}
+.nota{color:var(--muted); font-size:15px; line-height:1.45; margin:0 0 10px}
+.filtros{display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:0 -12px 4px; padding:2px 12px 6px}
+.filtros::-webkit-scrollbar{display:none}
+.filtros button{flex:none; border:1px solid var(--line); background:none; border-radius:999px; min-height:44px; padding:0 16px; font-size:15px}
+.filtros button[aria-pressed=true]{background:var(--cyan); color:var(--home); border-color:var(--cyan); font-weight:600}
+.tema{display:flex; align-items:center; gap:12px; width:100%; min-height:64px; text-align:left; background:var(--card); border:1px solid transparent; border-radius:12px; padding:10px 12px; margin:0 0 8px}
+.tema canvas{flex:none; width:56px; height:56px; border-radius:5px}
+.tema span{flex:1; min-width:0}
+.tema b{display:block; font-size:16px}
+.tema small{display:block; color:var(--muted); font-size:14px; line-height:1.35; margin-top:2px}
+.tema i{flex:none; font-style:normal; font-size:14px; color:var(--muted)}
+.tema.hecho i{color:var(--green); font-weight:600}
+.reco{border-color:var(--pink)}
+.barra{display:flex; align-items:center; gap:10px; margin:0 0 10px}
+.barra h1{flex:1; min-width:0; font-size:20px; line-height:1.2; margin:0}
+.barra h1 small{display:block; font-size:14px; font-weight:400; color:var(--muted); margin-top:2px}
+.ib{border:1px solid var(--line); background:none; border-radius:10px; min-width:44px; height:44px; padding:0 12px; font-size:18px}
+.modos{display:grid; grid-auto-flow:column; grid-auto-columns:auto; gap:4px; background:rgba(255,255,255,.06); border-radius:12px; padding:4px; margin:0 0 12px}
+.modos button{border:0; background:none; border-radius:9px; min-height:44px; font-size:15px; padding:0 4px}
+.modos button[aria-pressed=true]{background:var(--cyan); color:var(--home); font-weight:600}
+#tablero{scroll-margin:112px 0 0; width:100%; max-width:min(100%,max(300px,calc(100dvh - 420px))); margin:0 auto}
+.titulo{font-weight:700; font-size:17px; margin:12px 0 4px}
+.titulo em{font-style:normal; font-size:13px; font-weight:700; color:var(--home); background:var(--cyan); border-radius:6px; padding:3px 7px; margin-right:6px; vertical-align:2px}
+.titulo em.r{background:var(--red)} .titulo em.v{background:var(--green)}
+.dice{font-size:17px; line-height:1.45; margin:0; min-height:3em}
+.fijate{color:var(--amber); font-size:15px; line-height:1.4; margin:8px 0 0}
+.bien{color:var(--green)} .mal{color:var(--red)}
+.fila{display:flex; gap:8px; margin-top:12px}
+.btn{flex:1; border:1px solid var(--line); background:none; border-radius:12px; min-height:48px; padding:0 12px; font-weight:600}
+.btn.si{background:var(--cyan); color:var(--home); border-color:var(--cyan)}
+.btn.vid{background:var(--pink); border-color:var(--pink); color:#1d0312}
+.btn:disabled{opacity:.4}
+.resumen{margin:10px 0 0; padding:0; list-style:none}
+.resumen li{background:var(--card); border-radius:10px; padding:10px 12px; margin:0 0 6px; line-height:1.4}
+.resumen b{display:block}
+.resumen span{color:var(--muted); font-size:15px}
+.ejs{display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px}
+.ejs button{flex:1 1 140px; border:1px solid var(--line); background:none; border-radius:10px; min-height:44px; padding:6px 10px; font-size:14px; text-align:left}
+.ejs button[aria-pressed=true]{border-color:var(--cyan); background:rgba(94,232,255,.12)}
+.mapa{margin-top:12px}
+.mapa button{display:flex; align-items:center; gap:10px; width:100%; min-height:48px; text-align:left; background:var(--card); border:1px solid transparent; border-radius:10px; padding:8px 12px; margin:0 0 6px}
+.mapa button[aria-pressed=true]{border-color:var(--cyan)}
+.mapa b{flex:1; font-size:16px}
+.mapa span{font-size:14px; color:var(--muted)}
+.mapa em{font-style:normal; font-size:14px; min-width:76px; text-align:right}
+.mapa em.mejor{color:var(--red)} .mapa em.normal{color:var(--amber)} .mapa em.floja{color:var(--green)}
+#pVideo{text-align:center}
+#cv{display:block; width:auto; max-width:100%; height:calc(100dvh - 300px); min-height:360px; aspect-ratio:9/16; margin:0 auto; border-radius:12px; object-fit:contain; touch-action:manipulation; background:#0e131d}
+</style>
+</head>
+<body>
+<script src="nav.js" data-aqui="teoria"></script>
+<main>
+  <div id="indice">
+    <div class="filtros" id="filtros" role="group" aria-label="Qué parte de la teoría"></div>
+    <div id="lista"></div>
+  </div>
+  <div id="ficha" hidden>
+    <div class="barra"><button class="ib" id="volver" aria-label="Volver a la lista de temas">‹</button><h1 id="fTit"></h1></div>
+    <div class="modos" id="modos" role="group" aria-label="Cómo verlo">
+      <button data-m="video">Vídeo</button><button data-m="pasos">Paso a paso</button><button data-m="mapa">Mapa</button><button data-m="practica">Practicar</button>
+    </div>
+    <section id="pVideo" hidden>
+      <canvas id="cv" width="1080" height="1920" aria-label="Vídeo del tema: toque para pausar o seguir"></canvas>
+      <p class="nota" id="vNota" role="status" style="margin-top:8px"></p>
+      <div class="fila"><button class="btn" id="vAtras" aria-label="Escena anterior">⏮</button><button class="btn si" id="vPlay">Pausa</button><button class="btn" id="vSig" aria-label="Escena siguiente">⏭</button></div>
+    </section>
+    <section id="pTablero" hidden>
+      <div class="ejs" id="ejs" role="group" aria-label="Ejercicios"></div>
+      <div id="tablero"></div>
+      <div aria-live="polite"><p class="titulo" id="tTit"></p><p class="dice" id="tTxt"></p><p class="fijate" id="tFij"></p></div>
+      <ul class="resumen" id="tRes" hidden></ul>
+      <div class="mapa" id="tMapa" hidden></div>
+      <div class="fila" id="bPasos"><button class="btn" id="pAtras">Atrás</button><button class="btn si" id="pSig">Siguiente</button></div>
+      <div class="fila" id="bPrac"><button class="btn" id="eOtra">Empezar de nuevo</button><button class="btn" id="ePista">Pista</button><button class="btn si" id="eSig" hidden>Siguiente</button></div>
+    </section>
+    <div class="fila" id="enlaces"></div>
+  </div>
+</main>
+<audio id="voz" preload="none" playsinline></audio>
+<script src="piezas.js"></script>
+<script src="motor.js"></script>
+<script src="profesor.js"></script>
+<script src="partidas.js"></script>
+<script src="leccion.js"></script>
+<script src="clases/tres/guion.js"></script>
+<script src="teoria/temas.js"></script>
+<script src="teoria/tablero.js"></script>
+<script>
+'use strict';
+const M = self.AjedrezMotor, P = self.Profesor, L = self.Leccion, G = self.Guion3D, T = self.Teoria, $ = s => document.querySelector(s);
+const Q = new URLSearchParams(location.search), CLAVE = 'arana.profesor.teoria';   // { idTema: { visto: 1, ok: [ejercicios resueltos] } }
+const lee = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const pon = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const limpio = s => s.replace(/[|*]/g, ''), espera = ms => new Promise(ok => setTimeout(ok, ms));
+const enlace = (url, mas) => { const q = new URLSearchParams(mas); for (const k of ['plat', 'app']) if (Q.get(k)) q.set(k, Q.get(k)); return url + (q.toString() ? '?' + q : ''); };
+const hechoDe = id => Object.assign({ visto: 0, ok: [] }, lee(CLAVE, {})[id]);
+function apuntar(id, f) { const h = lee(CLAVE, {}), x = hechoDe(id); f(x); h[id] = x; pon(CLAVE, h); }
+const san = s => s.split(' ')[0].replace(/[+#]/g, '');
+const legalDe = (pos, s) => { const ls = M.legal(pos); return ls.find(m => san(M.san(pos, m, ls)) === san(s)); };
+function posDe(p) { const pos = new M.Pos(T.esFen(p) ? p : undefined); let u = ''; if (!T.esFen(p)) for (const s of T.jugadas(p)) { const m = legalDe(pos, s); u = M.uci(m); pos.make(m); } return { pos, u }; }
+
+/* ───── La lista de temas ───── */
+let grupo = lee('arana.profesor.teoria.grupo', '');
+function mini(c, t) {   // la posición más característica: la del primer golpe, o la del primer ejercicio
+  const e = t.escenas && t.escenas[0], pos = e ? new M.Pos(e.desde) : posDe(t.practicas[0].pos).pos;
+  if (e) for (const s of (e.pre || []).concat(...e.golpes.map(g => g.an))) pos.make(legalDe(pos, s));
+  L.tablero(c.getContext('2d'), 0, 0, 168, { pos, girar: t.yo === 1 });
+}
+/* Lo que más falla en sus partidas (el historial del profesor) → el tema que lo trabaja y que aún no ha hecho */
+let analisis = [];
+function recomendado() {
+  const tot = {}; for (const h of analisis) for (const k in h.causas || {}) tot[k] = (tot[k] || 0) + h.causas[k];
+  for (const [k] of Object.entries(tot).filter(([k]) => k !== 'posicion').sort((a, b) => b[1] - a[1])) { const t = T.TEMAS.find(t => (t.causas || []).includes(k) && !completo(t)); if (t) return [t, `Lo que más le pasa: ${P.CAUSA_TXT[k]}.`]; }
+  const t = T.TEMAS.find(t => !completo(t)); return t ? [t, 'Para seguir por donde iba.'] : null;
+}
+const completo = t => hechoDe(t.id).ok.length >= t.practicas.length;
+function fila(t, por) {
+  const h = hechoDe(t.id), n = t.practicas.length, k = h.ok.length;
+  return `<button class="tema${completo(t) ? ' hecho' : ''}${por ? ' reco' : ''}" data-t="${t.id}"><canvas width="168" height="168" aria-hidden="true"></canvas><span><b>${esc(t.titulo)}</b><small>${esc(por || t.nombre)}</small></span><i aria-label="${k} de ${n} ejercicios">${completo(t) ? '✓' : k || h.visto ? `${k}/${n}` : ''}</i></button>`;
+}
+function lista() {
+  $('#filtros').innerHTML = [{ id: '', nombre: 'Todo' }].concat(T.GRUPOS).map(g => `<button data-g="${g.id}" aria-pressed="${g.id === grupo}">${esc(g.nombre)}</button>`).join('');
+  const r = grupo ? null : recomendado();
+  $('#lista').innerHTML = (r ? `<h2>Le recomiendo</h2>${fila(r[0], r[1])}` : '') + T.GRUPOS.filter(g => !grupo || g.id === grupo).map(g => `<h2>${esc(g.nombre)}</h2><p class="nota">${esc(g.txt)}</p>` + T.TEMAS.filter(t => t.grupo === g.id).map(t => fila(t)).join('')).join('');
+  $('#filtros').querySelectorAll('button').forEach(b => { b.onclick = () => { grupo = b.dataset.g; pon('arana.profesor.teoria.grupo', grupo); lista(); $('#filtros').querySelector('[aria-pressed=true]').focus(); }; });
+  $('#lista').querySelectorAll('.tema').forEach(b => { b.onclick = () => abrir(b.dataset.t); }); minis();
+}
+const minis = () => $('#lista').querySelectorAll('.tema').forEach(b => mini(b.querySelector('canvas'), T.TEMAS.find(t => t.id === b.dataset.t)));
+
+/* ───── La ficha de un tema ───── */
+let tema = null, modo = '', arriba = 0, turno = 0, clases = null;
+const tab = new TableroVivo($('#tablero'), { alMover: u => ejercicio.jugada(u) });
+const hayVideo = t => !!t.escenas && !(t.videoClase && clases && clases.includes(t.clase));   // videoClase: su vídeo es esa clase, en cuanto esté publicada
+async function abrir(id, m) {
+  const t = T.TEMAS.find(x => x.id === id); if (!t) return;
+  if (!tema) { arriba = scrollY; history.pushState({ tema: id }, ''); } tema = t;
+  $('#indice').hidden = true; $('#ficha').hidden = false; scrollTo(0, 0);
+  $('#fTit').innerHTML = `${esc(t.titulo)}<small>${esc(t.nombre)}</small>`;
+  $('#modos [data-m=video]').hidden = !hayVideo(t); $('#modos [data-m=pasos]').hidden = !t.escenas; $('#modos [data-m=mapa]').hidden = !t.mapa; $('#modos').hidden = !t.escenas;
+  $('#enlaces').innerHTML = (t.clase && (!clases || clases.includes(t.clase)) ? `<a class="btn vid" data-ir="clases.html" data-q="n=${t.clase}">▶ Ver la clase en vídeo</a>` : '') + (t.repertorio && document.querySelector('.nv a[href^="repertorio"]') ? `<a class="btn" data-ir="repertorio.html" data-q="ap=${t.repertorio}">Ver en mi repertorio</a>` : '');
+  $('#enlaces').querySelectorAll('a').forEach(a => { a.href = enlace(a.dataset.ir, a.dataset.q); a.style.cssText = 'display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;color:' + (a.classList.contains('vid') ? '#1d0312' : 'inherit'); });
+  poner(m && (m !== 'video' || hayVideo(t)) && (m === 'practica' || (m === 'mapa' ? t.mapa : t.escenas)) ? m : t.escenas ? 'pasos' : 'practica');
+}
+function cerrarFicha() { turno++; video.cerrar(); tema = null; $('#ficha').hidden = true; $('#indice').hidden = false; lista(); scrollTo(0, arriba); }
+$('#volver').onclick = () => { if (history.state && history.state.tema) history.back(); else cerrarFicha(); };
+addEventListener('popstate', () => { if (tema) cerrarFicha(); });
+function poner(m) {
+  modo = m; turno++; if (m !== 'video') video.cerrar();
+  document.querySelectorAll('#modos button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+  $('#pVideo').hidden = m !== 'video'; $('#pTablero').hidden = m === 'video'; $('#ejs').hidden = $('#bPrac').hidden = m !== 'practica'; $('#bPasos').hidden = m !== 'pasos'; $('#tRes').hidden = true; $('#tMapa').hidden = m !== 'mapa';
+  tab.girar(tema.yo === 1);
+  if (m === 'video') video.abrir(tema.id); else if (m === 'pasos') pasos.empezar(); else if (m === 'mapa') mapa.empezar(); else ejercicio.empezar(Math.max(0, tema.practicas.findIndex((_, i) => !hechoDe(tema.id).ok.includes(i))));
+}
+document.querySelectorAll('#modos button').forEach(b => { b.onclick = () => poner(b.dataset.m); });
+function decir(tit, txt, fij, tono, clase) { $('#tTit').innerHTML = tit; $('#tTxt').textContent = txt; $('#tTxt').className = 'dice' + (clase ? ' ' + clase : ''); $('#tFij').textContent = fij || ''; }
+
+/* ───── Paso a paso: los mismos golpes del vídeo, al ritmo de quien lee ───── */
+const ideas = l => { $('#tRes').innerHTML = l.map(([a, b]) => `<li><b>${esc(a)}</b><span>${esc(b)}</span></li>`).join(''); $('#tRes').hidden = false; };
+const pasos = {
+  P: [], k: 0,
+  empezar() { const E = G.construir(Object.assign({}, T.guion(tema, M), { escenas: tema.escenas })); this.P = E.flatMap(e => { let fen = e.fen, ult = e.ult; return e.golpes.map(g => { const x = { e, g, fen, ult }; const p = new M.Pos(fen); for (const m of g.movs) { p.make(M.parseUci(p, m.u)); ult = m.u; } fen = p.fen(); return x; }); }); this.ver(0); },
+  async ver(k) {
+    const mi = ++turno; this.k = k; $('#pAtras').disabled = k === 0;
+    if (k >= this.P.length) {   // al final, las tres ideas
+      apuntar(tema.id, x => { x.visto = 1; }); decir('Quédese con esto', '', ''); $('#tTxt').className = ''; tab.senalar([]);
+      ideas(tema.resumen); $('#pSig').textContent = 'Practicar'; return;
+    }
+    $('#tRes').hidden = true; $('#pSig').textContent = 'Siguiente';
+    const { e, g, fen, ult } = this.P[k];
+    decir(`<em class="${e.tono}">${esc(e.truco)}</em>${esc(e.titulo)}`, g.lista ? '' : limpio(g.voz), e.fijate ? 'Fíjate: ' + e.fijate : ''); tab.poner(fen, { ultima: ult }); if (g.lista) { $('#tTxt').className = ''; ideas(g.lista); }
+    if (g.movs.length) await espera(450);
+    for (const m of g.movs) { if (mi !== turno || !(await tab.mover(m.u, 380))) return; await espera(380); }
+    if (mi === turno) tab.senalar(g.grupos.flat().map(s => s.tipo === 'flecha' ? `${s.de}-${s.a} ${s.c}` : `${s.s} ${s.c}`));
+  }
+};
+$('#pSig').onclick = () => pasos.k >= pasos.P.length ? poner('practica') : pasos.ver(pasos.k + 1);
+$('#pAtras').onclick = () => pasos.ver(Math.max(0, pasos.k - 1));
+
+/* ───── Mapa de una apertura: cada respuesta del rival, cuánto se la juegan, qué quiere y qué hacer ───── */
+const VALOR = { mejor: 'Buena', normal: 'Normal', floja: 'Floja' };
+const mapa = {
+  empezar() {
+    const { pos, u } = posDe(tema.mapa.base), sans = tema.mapa.base.split(' '), num = `${(sans.length >> 1) + 1}${pos.side ? '…' : '.'}`; this.num = num;
+    tab.poner(pos.fen(), { ultima: u }); decir('¿Qué le puede jugar el rival?', 'Toque una respuesta para ver qué busca y qué hacer.', `Los porcentajes salen de ${tema.mapa.de}.`);
+    $('#tMapa').innerHTML = tema.mapa.filas.map(([j, pct, v], i) => `<button data-i="${i}" aria-pressed="false"><b>${num}${esc(P.sanES(j))}</b><span>${pct ? pct + ' %' : 'rara'}</span><em class="${v}">${VALOR[v]}</em></button>`).join('');
+    $('#tMapa').querySelectorAll('button').forEach(b => { b.onclick = () => this.ver(+b.dataset.i); });
+  },
+  async ver(i) {
+    const mi = ++turno, [j, , , quiere, linea, haz] = tema.mapa.filas[i], { pos, u } = posDe(tema.mapa.base);
+    $('#tMapa').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i));
+    decir(`${this.num}${esc(P.sanES(j))}`, haz, `Qué quiere él: ${quiere}`); tab.poner(pos.fen(), { ultima: u }); $('#tablero').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); await espera(300);
+    for (const s of T.jugadas(linea)) { if (mi !== turno || !(await tab.mover(M.uci(legalDe(tab.pos, s)), 380))) return; await espera(420); }
+  }
+};
+
+/* ───── Stockfish en su hilo, para jugar los finales y los mates ───── */
+let sf = null;
+function stockfish() {
+  if (sf) return sf;
+  const w = new Worker('stockfish/stockfish-19-lite-single.js'), u = P.crearUCI(s => w.postMessage(s)); w.onmessage = e => u.recibir(e.data);
+  sf = Promise.race([u.iniciar().then(() => u), new Promise((_, no) => { w.onerror = () => no(new Error('Stockfish no carga en este aparato.')); setTimeout(() => no(new Error('Stockfish no contesta.')), 30000); })]);
+  sf.catch(() => { sf = null; }); return sf;
+}
+const puntos = v => v.mate != null ? (v.mate > 0 ? 10000 : -10000) : v.cp || 0;   // para el que mueve
+
+/* ───── Practicar ───── */
+const META = { mate: 'Dé jaque mate.', corona: 'Corone un peón sin perder la ventaja.', tablas: 'Aguante: tiene que acabar en tablas.', linea: 'Encuentre la jugada.' };
+const AGUANTE = 12;   // jugadas suyas sin perder que valen por unas tablas
+const ejercicio = {
+  i: 0, p: null, yo: 0, sol: [], k: 0, n: 0, pistas: 0, fin: false,
+  botones() {
+    $('#ejs').innerHTML = tema.practicas.map((p, i) => `<button data-i="${i}" aria-pressed="${i === this.i}">${hechoDe(tema.id).ok.includes(i) ? '✓ ' : ''}${esc(p.t)}</button>`).join('');
+    $('#ejs').querySelectorAll('button').forEach(b => { b.onclick = () => this.empezar(+b.dataset.i); });
+  },
+  async empezar(i) {
+    const mi = ++turno, p = tema.practicas[i], { pos, u } = posDe(p.pos); Object.assign(this, { i, p, yo: p.yo == null ? pos.side : p.yo, sol: p.haz === 'linea' ? T.jugadas(p.sol) : [], k: 0, n: 0, pistas: 0, fin: false });
+    this.botones(); $('#eSig').hidden = true; $('#ePista').disabled = false; tab.poner(pos.fen(), { ultima: u }); tab.girar(this.yo === 1);
+    decir(esc(p.t), `Juega usted con ${this.yo ? 'negras' : 'blancas'}. ${META[p.haz]}`, '');
+    if (p.haz !== 'linea') stockfish().catch(() => {});
+    if (tab.pos.side !== this.yo) { await espera(500); if (mi !== turno) return; await this.contesta(mi); } if (mi === turno) tab.jugar(true);
+  },
+  async contesta(mi) { const m = legalDe(tab.pos, this.sol[this.k++]); await tab.mover(M.uci(m)); return mi === turno; },
+  /* Una jugada suya: true si vale, false para que la pieza vuelva */
+  jugada(u) { return this.p.haz === 'linea' ? this.jugadaLinea(u) : this.jugadaSF(u); },
+  jugadaLinea(u) {
+    const mi = turno, quiere = this.sol[this.k], pos = tab.pos, mate = M.fin(pos); pos.unmake(); const buena = M.uci(legalDe(pos, quiere)); pos.make(M.parseUci(pos, u));
+    if (u !== buena && !(mate && mate.motivo === 'mate')) { decir(esc(this.p.t), 'Esa no es. Mire otra vez.', '', '', 'mal'); return false; }
+    this.k++; if (u !== buena || this.k >= this.sol.length) { this.logrado(); return true; }
+    decir(esc(this.p.t), '¡Bien! Siga.', '', '', 'bien'); (async () => { await espera(350); if (mi === turno && await this.contesta(mi)) tab.jugar(true); })(); return true;
+  },
+  async jugadaSF(u) {
+    const mi = turno, haz = this.p.haz, fin = M.fin(tab.pos), corona = /[qrbn]$/.test(u);
+    if (fin && fin.motivo === 'mate') { this.logrado(); return true; }
+    if (fin) { if (haz === 'tablas') { this.logrado(`¡Tablas por ${fin.motivo}!`); return true; } decir(esc(this.p.t), fin.motivo === 'ahogado' ? '¡Cuidado! Así lo ahoga y son tablas. Pruebe otra.' : `Son tablas por ${fin.motivo}. Pruebe otra jugada.`, '', '', 'mal'); return false; }
+    decir(esc(this.p.t), 'Pensando…', '');
+    let v; const fen = tab.fen();
+    // si parece que la jugada lo estropea, se mira más hondo antes de decirlo: en finales, a poca profundidad se equivoca
+    const mala = x => haz === 'tablas' ? puntos(x) > 250 : puntos(x) > -150;
+    try { const s = await stockfish(); v = await s.evaluar(fen, 14); if (mala(v)) v = await s.evaluar(fen, 22); } catch (e) { if (mi === turno) decir(esc(this.p.t), (e && e.message) || 'Stockfish no contesta.', '', '', 'mal'); return false; }
+    if (mi !== turno) return true;
+    if (mala(v)) { decir(esc(this.p.t), haz === 'tablas' ? 'Con esa pierde. Pruebe otra.' : 'Con esa se le escapa la victoria. Pruebe otra.', '', '', 'mal'); return false; }
+    this.n++; if (haz === 'corona' && corona) { this.logrado('¡Coronado! Lo demás es dar mate.'); return true; }
+    if (haz === 'tablas' && this.n >= AGUANTE) { this.logrado('Ha aguantado: son tablas.'); return true; }
+    (async () => {
+      await espera(200); if (mi !== turno || !(await tab.mover(v.best)) || mi !== turno) return; const f = M.fin(tab.pos);
+      if (f) { if (haz === 'tablas' && f.motivo !== 'mate') this.logrado(`¡Tablas por ${f.motivo}!`); else { this.fin = true; $('#ePista').disabled = true; decir(esc(this.p.t), f.motivo === 'mate' ? 'Le han dado mate. Empiece de nuevo.' : `Tablas por ${f.motivo}. Empiece de nuevo.`, '', '', 'mal'); } return; }
+      decir(esc(this.p.t), haz === 'tablas' ? `Va bien. Aguante ${AGUANTE - this.n} ${AGUANTE - this.n === 1 ? 'jugada' : 'jugadas'} más.` : 'Va bien. Siga.', ''); tab.jugar(true);
+    })(); return true;
+  },
+  logrado(txt) {
+    this.fin = true; const i = this.i; apuntar(tema.id, x => { x.visto = 1; if (!x.ok.includes(i)) x.ok.push(i); }); this.botones(); $('#ePista').disabled = true;
+    decir(esc(this.p.t), txt || '¡Conseguido!', '', '', 'bien'); const b = $('#eSig'), t = this.siguiente(); b.hidden = !t; if (t) b.textContent = t[0] === tema ? 'Siguiente' : 'Otro tema';
+  },
+  siguiente() { if (this.i + 1 < tema.practicas.length) return [tema, this.i + 1]; const k = T.TEMAS.indexOf(tema); return k + 1 < T.TEMAS.length ? [T.TEMAS[k + 1], 0] : null; },
+  async pista() {
+    if (this.fin) return; this.pistas++; if (this.pistas === 1) { decir(esc(this.p.t), this.p.pista, ''); return; }
+    const mi = turno; if (tab.pos.side !== this.yo) return; let u; const fen = tab.fen();
+    if (this.p.haz === 'linea') u = M.uci(legalDe(tab.pos, this.sol[this.k])); else try { u = (await (await stockfish()).evaluar(fen, 16)).best; } catch (e) { return; }
+    if (mi === turno && fen === tab.fen()) tab.senalar([`${u.slice(0, 2)}-${u.slice(2, 4)} g`]);
+  }
+};
+$('#eOtra').onclick = () => ejercicio.empezar(ejercicio.i);
+$('#ePista').onclick = () => ejercicio.pista();
+$('#eSig').onclick = () => { const s = ejercicio.siguiente(); if (!s) return; if (s[0] === tema) ejercicio.empezar(s[1]); else abrir(s[0].id); };
+
+/* ───── El vídeo en 3D: el lienzo sigue al audio; si el audio falla, al reloj ───── */
+const au = $('#voz'), cv = $('#cv');
+const video = {
+  v: null, parado: true, mudo: false, reloj: 0, antes: 0, raf: 0, ped: 0,
+  ahora() { return this.mudo ? this.reloj : au.currentTime; },
+  async abrir(id) {
+    this.cerrar(); const mi = ++this.ped; this.mudo = false; $('#vNota').textContent = 'Preparando el vídeo…';
+    au.onerror = () => { if (mi === this.ped) { this.reloj = au.currentTime || 0; this.mudo = true; } };
+    au.src = `teoria/${id}.m4a`; au.play().then(() => { if (this.parado) au.pause(); }).catch(() => {});   // se pide dentro del toque: Safari solo deja sonar así
+    try {
+      const [C, { Clase3D }] = await Promise.all([fetch(`teoria/${id}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }), import('./clases/tres/clase3d.js')]); if (mi !== this.ped) return;
+      this.v = Clase3D(cv, C); this.v.draw(0); $('#vNota').textContent = ''; const listo = () => { if (mi !== this.ped) return; if (this.v.listo()) { this.ir(0); this.seguir(); } else setTimeout(listo, 50); }; listo();
+    } catch (e) { console.warn('vídeo 3D:', e && e.message); if (mi === this.ped) { au.pause(); $('#vNota').textContent = 'No he podido abrir el vídeo. Pruebe con «Paso a paso», que cuenta lo mismo.'; } }
+  },
+  ir(t) { t = Math.max(0, Math.min(t, this.v.TOTAL - .05)); if (this.mudo) this.reloj = t; else try { au.currentTime = t; } catch (e) {} this.v.draw(t); },
+  seguir() { if (this.ahora() >= this.v.TOTAL - .1) this.ir(0); this.parado = false; $('#vPlay').textContent = 'Pausa'; if (!this.mudo) au.play().catch(() => { if (!this.mudo) this.pausa(); }); this.antes = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(t => this.bucle(t)); },
+  bucle(ts) { if (this.parado || !this.v) return; if (this.mudo) this.reloj += Math.max(0, Math.min(.1, (ts - this.antes) / 1000)); this.antes = ts; const t = this.ahora(); this.v.draw(Math.min(t, this.v.TOTAL)); if (t >= this.v.TOTAL - .08 || (!this.mudo && au.ended)) { this.pausa(); apuntar(tema.id, x => { x.visto = 1; }); $('#vNota').textContent = 'Ahora, a practicarlo.'; return; } this.raf = requestAnimationFrame(t => this.bucle(t)); },
+  pausa() { this.parado = true; au.pause(); cancelAnimationFrame(this.raf); $('#vPlay').textContent = 'Seguir'; },
+  escena(d) { if (!this.v) return; const t = this.ahora(), E = this.v.escenas, i = Math.max(0, E.findIndex(e => t >= e.t && t < e.t + e.dur)); this.ir(E[Math.max(0, Math.min(E.length - 1, d < 0 ? (t - E[i].t > 1.5 ? i : i - 1) : i + 1))].t); },
+  cerrar() { this.ped++; this.pausa(); if (this.v) { if (this.v.cerrar) this.v.cerrar(); this.v = null; } au.onerror = null; au.removeAttribute('src'); }
+};
+$('#vPlay').onclick = cv.onclick = () => { if (video.v) video.parado ? video.seguir() : video.pausa(); };
+$('#vAtras').onclick = () => video.escena(-1); $('#vSig').onclick = () => video.escena(1);
+document.addEventListener('visibilitychange', () => { if (document.hidden && video.v) video.pausa(); });
+
+lista(); [150, 600].forEach(t => setTimeout(minis, t));   // las piezas son imágenes: se repinta cuando han cargado
+fetch('clases/indice.json', { cache: 'no-cache' }).then(r => r.json()).then(ix => { clases = ix.map(c => c.n); }).catch(() => {}).then(() => { if (Q.get('t')) abrir(Q.get('t'), Q.get('m')); });
+// los 60 últimos análisis de sus partidas, para recomendarle un tema
+self.Partidas.analisis().then(a => { analisis = (a || []).filter(e => e && !e.vacia).sort((x, y) => (y.jugada || 0) - (x.jugada || 0)).slice(0, 60); if (analisis.length && !tema) lista(); }).catch(() => {});
+window.__teoria = { abrir, poner, tab, ejercicio, pasos, mapa, video };
+</script>
+</body>
+</html>

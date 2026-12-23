@@ -232,5 +232,5 @@ function guionPartida(an, lado, nombre, opc) {
   return g;
 }
 
-root.Leccion = { hablable, Reproductor, tablero, guionError, guionPartida };
+root.Leccion = { hablable, Reproductor, tablero, imagen: p => IMG[claveImg(p)], guionError, guionPartida };
 })(typeof self !== 'undefined' ? self : this);
