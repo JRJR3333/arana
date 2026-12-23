@@ -273,9 +273,9 @@ function resumir(jugadas, lado) {
 
 /* ───── Adaptado a su nivel: el Elo de la partida decide qué se enseña y cuánto ───── */
 const NIVELES = [
-  { id: 'inicio', hasta: 1000, nombre: 'principiante', tipos: ['grave', 'error'], video: 2, foco: 'No regalar piezas y ver los mates de tu rival. Con eso solo ya se ganan muchas partidas.' },
-  { id: 'club', hasta: 1600, nombre: 'intermedio', tipos: ['grave', 'error', 'imprecision'], video: 3, foco: 'Ver las tácticas sencillas: piezas sin defensa, dobles ataques y jaques.' },
-  { id: 'fuerte', hasta: 1e9, nombre: 'avanzado', tipos: ['grave', 'error', 'imprecision'], video: 4, foco: 'Pulir las imprecisiones: comparar candidatas y pensar en el plan del rival.' }
+  { id: 'inicio', hasta: 1000, nombre: 'principiante', tipos: ['grave', 'error'], video: 4, foco: 'No regalar piezas y ver los mates de tu rival. Con eso solo ya se ganan muchas partidas.' },
+  { id: 'club', hasta: 1600, nombre: 'intermedio', tipos: ['grave', 'error', 'imprecision'], video: 6, foco: 'Ver las tácticas sencillas: piezas sin defensa, dobles ataques y jaques.' },
+  { id: 'fuerte', hasta: 1e9, nombre: 'avanzado', tipos: ['grave', 'error', 'imprecision'], video: 7, foco: 'Pulir las imprecisiones: comparar candidatas y pensar en el plan del rival.' }
 ];
 function eloDe(tags, lado) { const v = parseInt(lado ? tags.BlackElo : tags.WhiteElo, 10); return v > 0 ? v : null; }
 function nivel(elo) { return elo ? NIVELES.find(n => elo < n.hasta) : NIVELES[1]; }

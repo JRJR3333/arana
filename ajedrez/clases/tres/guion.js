@@ -5,7 +5,7 @@
    Escena: { truco: 'TRUCO 1', titulo (corto, grande), fijate (la regla para recordar, máx. ~55 letras), tono: 'v' bien | 'r' error | '',
              pre: [jugadas hasta la posición] (o desde: un FEN, con ult: la última jugada en UCI), golpes: [golpe…] }
    Golpe (una o dos frases; cuanto más corto, más ritmo):
-     voz       lo que dice y lo que sale en los subtítulos. Las casillas se escriben «e5» (la voz dice «e cinco»). Dentro del texto:
+     voz       lo que dice y lo que sale en los subtítulos. Las casillas se escriben «e5» (la voz dice «efe siete»). Dentro del texto:
                  |palabra  → en esa palabra se hace la siguiente jugada de «an»
                  *palabra  → en esa palabra sale el siguiente grupo de «senala» (flecha, casilla o rótulo)
      an        jugadas en SAN (o UCI); con nota detrás de un espacio: 'Qb8+ !!', 'Nxe5 ??', 'h3 !'
@@ -19,7 +19,8 @@
 const M = typeof module !== 'undefined' && module.exports ? require('../../motor.js') : root.AjedrezMotor;
 const DUR_MOV = .55, RESPIRO = .22;   // DUR_MOV, igual que en clase3d.js
 const NUM = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho'];
-const hablado = s => s.replace(/[|*]/g, '').replace(/\b([a-h])([1-8])\b/g, (m, a, b) => a + ' ' + NUM[b]);
+const LETRA = { a: 'a', b: 'be', c: 'ce', d: 'de', e: 'e', f: 'efe', g: 'ge', h: 'hache' };
+const hablado = s => s.replace(/[|*]/g, '').replace(/\b([a-h])([1-8])\b/g, (m, a, b) => LETRA[a] + ' ' + NUM[b]);
 const limpio = s => s.replace(/[+#!?]/g, ''), CAS = '[a-h][1-8]';
 
 function linea(sans, fen) {
@@ -53,7 +54,11 @@ function construir(F) {
   });
 }
 /* La voz, frase a frase (así se sabe cuándo empieza cada una), y con ella los tiempos de palabras, jugadas y señales */
-const frases = s => s.match(/[^.!?…]+[.!?…]+[»"]?\s*|[^.!?…]+$/g).map(x => x.trim()).filter(Boolean);
+const CORTA = 26;   // las frases muy cortas se dicen con su vecina: solas, la voz se come palabras (0.72.0)
+const frases = s => {
+  const out = []; for (const x of s.match(/[¿¡]?[^.!?…]+[.!?…]+[»"]?\s*|[^.!?…]+$/g).map(x => x.trim()).filter(Boolean)) { const u = out[out.length - 1]; if (u && (u.length < CORTA || x.length < CORTA) && u.length + x.length < 150) out[out.length - 1] = u + ' ' + x; else out.push(x); }
+  return out;
+};
 const frasesDe = E => [...new Set(E.flatMap(e => e.golpes.flatMap(g => frases(g.voz).map(hablado))))];
 function cronometrar(E, decir) {
   let t = 0; const audios = [], sonidos = [];
@@ -63,7 +68,7 @@ function cronometrar(E, decir) {
       g.t = t; let v = t + (primero ? (e.i ? .55 : .3) : .05); primero = false; const pal = [], tm = [], ts = [];
       for (const f of frases(g.voz)) {
         const { archivo, dur } = decir(hablado(f)); audios.push({ t: v, archivo });
-        const ws = f.split(/\s+/), peso = ws.map(w => hablado(w).replace(/[^\p{L}\p{N} ]/gu, '').length + 1.2 + (/[,;:]$/.test(w) ? 3.5 : 0)), tot = peso.reduce((a, b) => a + b, 0); let x = v + .04; const util = dur - .1;
+        const ws = f.split(/\s+/), peso = ws.map((w, k, q) => hablado(w).replace(/[^\p{L}\p{N} ]/gu, '').length + 1.2 + (/[,;:]$/.test(w) ? 3.5 : /[.!?…]$/.test(w) && k < q.length - 1 ? 8 : 0)), tot = peso.reduce((a, b) => a + b, 0); let x = v + .04; const util = dur - .1;
         ws.forEach((w, i) => { const d = util * peso[i] / tot; if (w.includes('|')) tm.push(x); if (w.includes('*')) ts.push(x); pal.push({ x: w.replace(/[|*]/g, ''), t: +x.toFixed(2), f: +(x + d).toFixed(2) }); x += d; });
         v += dur + RESPIRO;
       }

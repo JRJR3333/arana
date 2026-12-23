@@ -66,8 +66,8 @@ async function despierta(si) {   // la pantalla no se apaga mientras se ve
 }
 const tocar = () => { const e = R.estado(); if (!e || grabando) return; decir(''); e.parado ? R.seguir() : R.pausa(); };
 const mandos = si => { for (const k of ['play', 'atras', 'sig', 'baja', 'barra']) U[k].disabled = !si; };
-/* La voz 1: se descarga una vez (unos 57 MB) y queda guardada */
-const voz = progreso => piper ? Promise.resolve(piper) : root.VozPiper ? root.VozPiper.cargar(BASE + 'voz/', progreso).then(v => piper = v) : Promise.reject(new Error('sin voz 1'));
+/* La voz: se descarga una vez (unos 105 MB) y queda guardada */
+const voz = progreso => piper ? Promise.resolve(piper) : root.VozProfesor ? root.VozProfesor.cargar(BASE + 'voz/', progreso).then(v => piper = v) : Promise.reject(new Error('sin voz'));
 
 async function abrir(opc) {
   montar(); const mio = ++ped; o = opc; visto = 0; grabando = false; R.cerrar(); R.voz(conVoz); U.d.hidden = false; U.d.setAttribute('aria-label', o.titulo || 'Vídeo'); document.documentElement.style.overflow = 'hidden';
@@ -112,7 +112,7 @@ async function guardar() {
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); aviso('Vídeo guardado en Descargas.');
 }
-/* Al abrir una página con vídeos hechos aquí: deja lista la gráfica, y la voz solo si ya está guardada (no descarga 57 MB sin que él pida un vídeo) */
-async function preparar() { root.Reproductor3D.adelantar(); try { if (await caches.match(BASE + 'voz/es-carlfm-x-low.onnx', { ignoreSearch: true })) await voz(); } catch (e) {} }
+/* Al abrir una página con vídeos hechos aquí: deja lista la gráfica, y la voz solo si ya está guardada (no descarga 105 MB sin que él pida un vídeo) */
+async function preparar() { root.Reproductor3D.adelantar(); try { if (await caches.match(BASE + 'voz/vocoder.int8.onnx', { ignoreSearch: true })) await voz(); } catch (e) {} }
 root.Visor = { abrir, preparar, cerrar: () => { if (U && !U.d.hidden) cerrar(); }, voz, adelantar: (guion, inicio) => { if (piper) root.Reproductor3D.adelantar(guion, piper, inicio); else { root.Reproductor3D.adelantar(); voz().then(p => root.Reproductor3D.adelantar(guion, p, inicio)).catch(() => {}); } }, estado: () => R && U && !U.d.hidden ? Object.assign({ aviso: U.espera.hidden ? '' : U.txt.textContent }, R.estado()) : null };
 })(self);

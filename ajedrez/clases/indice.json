@@ -20,7 +20,7 @@
   "tema": "Táctica",
   "titulo": "Clase 3 · Táctica",
   "nombre": "Jaques, capturas y amenazas: las tres preguntas de cada jugada",
-  "duracion": 117.34,
+  "duracion": 443.34,
   "fecha": "2026-12-22",
   "formato": 3
  },
@@ -30,6 +30,15 @@
   "titulo": "Clase 4 · Aperturas",
   "nombre": "La Escocesa entera: qué te van a jugar y qué contestas",
   "duracion": 142.52,
+  "fecha": "2026-12-23",
+  "formato": 3
+ },
+ {
+  "n": 5,
+  "tema": "Tus partidas",
+  "titulo": "Clase 5 · Tus partidas",
+  "nombre": "El mate que no viste: mira qué amenaza su última jugada",
+  "duracion": 362.44,
   "fecha": "2026-12-23",
   "formato": 3
  }

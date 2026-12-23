@@ -1,13 +1,12 @@
 // Hace una clase del profesor: node ajedrez/clases/hacer.js ajedrez/clases/fuentes/NN-tema.js [--video salida.mp4]
-// 1) comprueba las jugadas con motor.js, 2) pone la voz (Piper, voz es-carlfm-x-low, la que eligió Juan),
+// 1) comprueba las jugadas con motor.js, 2) pone la voz (la que eligió Juan, ver ../voz/LEEME.md),
 // 3) escribe clases/NN.json y clases/NN.m4a y la apunta en clases/indice.json, 4) con --video graba el .mp4 con Chromium (Playwright).
 // Desde la 0.64.0 las clases nuevas son en 3D: el guion lleva «formato: 3» y se escribe como explica tres/guion.js.
-// Necesita python3 con piper-tts (pip install piper-tts) y ffmpeg. La voz se descarga sola de GitHub la primera vez.
+// Necesita python3 con sherpa-onnx (pip install sherpa-onnx) y ffmpeg. La voz está en ajedrez/voz/.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 const DIR = __dirname, M = require(path.join(DIR, '..', 'motor.js'));
-const VOZ_URL = 'https://github.com/rhasspy/piper/releases/download/v0.0.2/voice-es-carlfm-x-low.tar.gz';
-const VOZ_DIR = process.env.ARANA_VOZ_DIR || path.join(os.homedir(), '.arana-voz'), VOZ = path.join(VOZ_DIR, 'es-carlfm-x-low.onnx');
+const VOZ = path.join(DIR, '..', 'voz');   // la misma voz que usa Araña (0.72.0)
 const limpio = s => s.replace(/[+#!?]/g, '');
 function linea(sans, fen) {
   const pos = new M.Pos(fen), ucis = [], fens = [pos.fen()], out = [];
@@ -26,11 +25,7 @@ function construir(F) {
       flechas: o.flechas || [], marcas: o.marcas || [], tono: o.tono || '', pausa: o.pausa || 0, min: o.min || 0 };
   });
 }
-function voz() {
-  if (fs.existsSync(VOZ)) return VOZ;
-  fs.mkdirSync(VOZ_DIR, { recursive: true }); const tgz = path.join(VOZ_DIR, 'voz.tar.gz');
-  execFileSync('curl', ['-sSL', '-o', tgz, VOZ_URL]); execFileSync('tar', ['xzf', tgz, '-C', VOZ_DIR]); fs.unlinkSync(tgz); return VOZ;
-}
+const voz = () => VOZ;
 const dur = f => +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString();
 // La pone (o la cambia) en clases/indice.json
 function apuntar(C) {
@@ -47,7 +42,8 @@ async function main() {
   if (F.formato === 3) { const C3 = await require('./tres/hacer3d.js').hacer(F, resto, { voz, dur }); if (C3) apuntar(C3); return; }
   const nn = String(F.n).padStart(2, '0'), C = { n: F.n, tema: F.tema, titulo: F.titulo, nombre: F.nombre, yo: F.yo, rival: F.rival, juan: F.juan, reloj: F.reloj || '10:00', escenas: construir(F) };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clase-')), modelo = voz();
-  C.escenas.forEach((e, i) => { const w = path.join(tmp, i + '.wav'); execFileSync('python3', ['-m', 'piper', '-m', modelo, '-f', w, '--sentence-silence', '0.25'], { input: e.voz, stdio: ['pipe', 'ignore', 'ignore'] }); e.vozDur = +dur(w).toFixed(3); });
+  require('./tres/hacer3d.js').decirTodo(C.escenas.map((e, i) => ({ txt: e.voz, crudo: path.join(tmp, i + '.wav') })), modelo);
+  C.escenas.forEach((e, i) => { const w = path.join(tmp, i + '.wav'); e.vozDur = +dur(w).toFixed(3); });
   // la voz de cada escena empieza RETRASO_VOZ segundos después de la escena (igual que en dibujo.js)
   const { tiempos, RETRASO_VOZ } = require('./dibujo.js').ClaseAjedrez, TOTAL = tiempos(C);
   const ins = [], fil = []; C.escenas.forEach((e, i) => { ins.push('-i', path.join(tmp, i + '.wav')); const ms = Math.round((e.t + RETRASO_VOZ) * 1000); fil.push(`[${i}]adelay=${ms}|${ms}[a${i}]`); });
