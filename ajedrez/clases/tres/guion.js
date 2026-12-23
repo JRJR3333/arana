@@ -84,6 +84,10 @@ function cronometrar(E, decir) {
   }
   return { total: +(t + .6).toFixed(2), audios, sonidos };
 }
-const API = { construir, cronometrar, frasesDe, hablado };
+/* Pasa a un guion en marcha los tiempos de otro igual, con la voz ya medida (reproductor.js) */
+function retimar(E, N) {
+  E.forEach((e, i) => { const n = N[i]; e.t = n.t; e.dur = n.dur; e.golpes.forEach((g, j) => { const m = n.golpes[j]; g.t = m.t; g.dur = m.dur; g.grupos = m.grupos; if (g.lista) g.lista = m.lista; for (const k of ['movs', 'flechas', 'marcas', 'etiquetas']) g[k].forEach((x, q) => { x.t = m[k][q].t; }); }); });
+}
+const API = { construir, cronometrar, frasesDe, frases, hablado, retimar };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Guion3D = API;
 })(typeof self !== 'undefined' ? self : this);

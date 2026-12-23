@@ -193,10 +193,9 @@ function guionError(j, girar, cuantos) {
   const T = P.TIPO[j.tipo], quien = j.lado ? 'negras' : 'blancas', g = [];
   const jugN = `${j.num}${j.lado ? '…' : '.'} ${P.sanES(j.san)}`;
   g.push({ t: 'pos', fen: j.fen, girar, titulo: `Jugada ${j.num} · ${quien}`, etiqueta: { t: T.txt, c: T.color } });
-  g.push({ t: 'decir', voz: `${cuantos ? cuantos + '. ' : ''}Jugada ${j.num}. Juegas con ${quien}. Mira la posición. ¿Qué jugarías tú?` });
-  g.push({ t: 'esperar', ms: 1500 });
+  g.push({ t: 'decir', voz: `${cuantos ? cuantos + '. ' : ''}Jugada ${j.num}. Juegas con ${quien}.` });
   const pos = new M.Pos(j.fen), m = M.parseUci(pos, j.uci);
-  g.push({ t: 'jugar', uci: j.uci, flecha: C.rojo, marca: C.rojo, voz: `Jugaste ${m ? P.decir(pos, m) : jugN}. Es ${T.txt.toLowerCase()}.` });
+  g.push({ t: 'jugar', uci: j.uci, flecha: C.rojo, marca: C.rojo, voz: `Jugaste ${m ? P.decir(pos, m) : jugN}. Es ${{ grave: 'un error grave', error: 'un error', imprecision: 'una imprecisión' }[j.tipo]}.` });
   // el castigo: la respuesta del rival (hasta 3 medias jugadas)
   const resp = (j.respuesta || []).slice(0, j.causa === 'mate-permitido' ? Math.max(1, j.evDespues.mate * 2 - 1) : 3);
   if (resp.length && j.causa !== 'mate-perdido' && j.causa !== 'captura-perdida' && j.causa !== 'tactica-perdida') {

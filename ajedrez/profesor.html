@@ -56,6 +56,7 @@ textarea{width:100%; min-height:130px; font:13px/1.4 var(--mono)}
 .error canvas{width:132px; height:132px; border-radius:6px}
 .error .tit{font-weight:700; margin-bottom:4px}
 .error p{margin:4px 0; line-height:1.45; font-size:15px}
+.error .ops{margin:6px 0; padding-left:18px; line-height:1.45; font-size:15px}
 .error .consejo{color:var(--green); font-size:14px}
 .marca{display:inline-block; font:700 12px var(--mono); padding:2px 7px; border-radius:6px; color:var(--home); margin-right:6px; vertical-align:2px}
 .jugadas{font:14px/1.9 var(--mono); word-spacing:2px}
@@ -75,8 +76,6 @@ details summary{cursor:pointer; padding:12px 0 4px; color:var(--muted); font-siz
 #video{position:fixed; inset:0; z-index:20; background:rgba(9,10,20,.97); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 10px)}
 #video[hidden]{display:none}
 #video canvas{max-width:100%; max-height:calc(100dvh - 120px); aspect-ratio:720/1000; border-radius:12px; border:1px solid var(--line)}
-#video #v3Canvas{aspect-ratio:9/16; touch-action:manipulation}
-#vEspera{width:min(320px,90%); text-align:center}
 #video .fila{justify-content:center}
 .oculto{display:none!important}
 @media (prefers-reduced-motion:reduce){.barra i{transition:none}}
@@ -151,7 +150,7 @@ details summary{cursor:pointer; padding:12px 0 4px; color:var(--muted); font-siz
       <div class="cifras" id="cifras"></div>
       <canvas class="curva" id="curva" width="680" height="90" aria-label="Cómo fue la partida"></canvas>
       <p class="nota" id="leccionTxt"></p>
-      <div class="fila" style="margin-top:10px"><button class="btn vid" id="bVideo">▶ Ver el vídeo de la partida</button></div>
+      <div class="fila" style="margin-top:10px"><button class="btn vid" id="bVideo">▶ Ver el vídeo de la partida</button><button class="btn sec" id="bPuzles">Puzles de esta partida</button></div>
     </div>
   </section>
 
@@ -168,15 +167,10 @@ details summary{cursor:pointer; padding:12px 0 4px; color:var(--muted); font-siz
 
 <div id="video" hidden role="dialog" aria-label="Vídeo de la lección">
   <canvas id="vCanvas" width="720" height="1000"></canvas>
-  <canvas id="v3Canvas" class="oculto" width="1080" height="1920" aria-label="Vídeo en 3D: toque para pausar o seguir"></canvas>
-  <div id="vEspera" class="oculto" role="status"><p id="vEsperaT"></p><div class="barra"><i id="vEsperaB"></i></div></div>
   <div class="fila">
-    <button class="btn sec" id="vVoz" aria-pressed="true">🔊 Voz</button>
     <button class="btn sec" id="vOtra">↺ Otra vez</button>
-    <button class="btn sec" id="vGrabar">⬇ Guardar vídeo</button>
     <button class="btn" id="vCerrar">Cerrar</button>
   </div>
-  <p class="nota" id="vNota" style="text-align:center"></p>
 </div>
 
 <script src="piezas.js"></script>
@@ -186,9 +180,11 @@ details summary{cursor:pointer; padding:12px 0 4px; color:var(--muted); font-siz
 <script src="leccion.js"></script>
 <script src="voz/voz.js"></script>
 <script src="clases/tres/guion.js"></script>
+<script src="ideas.js"></script>
 <script src="clases/tres/errores.js"></script>
 <script src="clases/tres/sonido.js"></script>
 <script src="clases/tres/reproductor.js"></script>
+<script src="visor.js"></script>
 <script>
 'use strict';
 const M = self.AjedrezMotor, P = self.Profesor, L = self.Leccion, B = self.Partidas, $ = s => document.querySelector(s);
@@ -339,15 +335,17 @@ async function analizarPartida(p) {
   $('#anal').scrollIntoView({ behavior: 'smooth', block: 'start' });
   try {
     if (g.error) throw new Error(g.error);
-    const s = stockfish(); await s.listo;
-    const t0 = Date.now();
-    const an = await P.analizar(g, s.u, { lado: lado >= 0 ? lado : 2, depth: +$('#prof').value, progreso: (k, n) => {
+    const depth = +$('#prof').value, clave = idDe({ partida: g }), ya = await B.entero(clave).catch(() => null); if (mia !== analizando) return;
+    Visor.adelantar();   // la voz y el dibujo se van cargando mientras tanto
+    let an = ya && ya.v === VER && ya.lado === lado && ya.depth >= depth ? Object.assign(ya.an, { partida: g }) : null;
+    if (!an) { const s = stockfish(); await s.listo; const t0 = Date.now(); an = await P.analizar(g, s.u, { lado: lado >= 0 ? lado : 2, depth, opciones: true, progresoOpciones: (k, n) => { if (mia !== analizando) throw new Parado(); $('#aTxt').textContent = `Busco otras jugadas buenas: error ${k} de ${n}`; }, progreso: (k, n) => {
       if (mia !== analizando) throw new Parado();
       $('#aBarra').style.width = (100 * k / n) + '%';
       const resta = k > 3 ? Math.round((Date.now() - t0) / k * (n - k) / 1000) : null;
       $('#aTxt').textContent = `Stockfish mira la posición ${k} de ${n}${resta != null ? ` · faltan unos ${resta} s` : ''}`;
     } });
-    if (mia !== analizando) return;
+      if (mia !== analizando) return; B.guardarEntero(clave, { v: VER, lado, depth, an: { ev: an.ev, jugadas: an.jugadas, resumen: an.resumen } }).catch(() => {});
+    }
     if (lado < 0) lado = 0;   // sin saber quién era: se enseñan los errores de las blancas y de las negras
     const eloP = P.eloDe(g.tags, lado), ambos = P.ladoDe(g.tags, yo) < 0, st = lee('arana.profesor.stats', null);
     // su nivel de verdad es el de las partidas lentas (rápidas): en bala y blitz pierde por el reloj, no por no saber
@@ -357,6 +355,7 @@ async function analizarPartida(p) {
     pintarAnalisis(); $('#anal').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { if (mia === analizando) $('#aTxt').textContent = (e && e.message) || 'No he podido analizar la partida.'; }
 }
+const opcionesTxt = j => { const os = Errores3D.resumenOpciones(j).filter(o => o.idea); return os.length ? `<ul class="ops">${os.map(o => `<li><b>${esc(o.san)}</b>: ${esc(o.idea)}</li>`).join('')}</ul>` : ''; };
 function pintarAnalisis() {
   const { an, lado, ambos, niv, elo, eloP } = actual, r = an.resumen[lado];
   const otras = actual.hist.filter(e => e.id !== idDe(an)), rep = P.repetidos(otras);
@@ -375,7 +374,7 @@ function pintarAnalisis() {
     const T = P.TIPO[j.tipo];
     return `<div class="error"><canvas width="264" height="264" data-i="${j.i}"></canvas><div>
       <div class="tit"><span class="marca" style="background:${T.color}">${T.marca}</span>${j.num}${j.lado ? '…' : '.'} ${esc(P.sanES(j.san))} · ${T.txt}</div>
-      <p>${esc(j.texto)}</p><p class="consejo">${esc(j.consejo)}</p>
+      <p>${esc(j.texto)}</p>${opcionesTxt(j)}<p class="consejo">${esc(j.consejo)}</p>
       <button class="btn vid" data-v="${j.i}" style="min-height:38px;margin-top:4px">▶ Vídeo</button></div></div>`;
   }).join('');
   $('#eLista').querySelectorAll('canvas').forEach(c => {
@@ -386,8 +385,11 @@ function pintarAnalisis() {
     dib(); setTimeout(dib, 300);   // las piezas son imágenes: se repinta cuando han cargado
   });
   $('#eLista').querySelectorAll('[data-v]').forEach(b => { b.onclick = () => {
-    const j = an.jugadas[+b.dataset.v]; verVideo({ tres: () => Errores3D.guionError(Object.assign({ previa: j.i ? an.partida.ucis[j.i - 1] : null }, j)), plano: () => L.guionError(j, (ambos ? j.lado : lado) === 1) });
+    const j = conPrevia(an.jugadas[+b.dataset.v]); verVideo(`Jugada ${j.num}`, () => Errores3D.guionError(j), () => L.guionError(j, (ambos ? j.lado : lado) === 1));
   }; });
+  $('#bPuzles').classList.toggle('oculto', ambos || !guionPuzles());
+  // el vídeo de la partida se va preparando, para que empiece al tocarlo
+  try { Visor.adelantar(Errores3D.guionPartida(an, lado, opcionesVideo())); mias.slice(0, 8).forEach(j => Visor.adelantar(Errores3D.guionError(conPrevia(j)), true)); } catch (e) { console.warn('vídeo:', e && e.message); }
   $('#todas').classList.remove('oculto');
   let h = '';
   an.jugadas.forEach(j => {
@@ -494,51 +496,19 @@ cargarHistorial().then(() => { if (fuente === 'pgn') elegirFuente('chesscom'); e
 // si deja el profesor abierto, al volver otro día trae lo nuevo
 let visto = Date.now(); document.addEventListener('visibilitychange', () => { if (document.hidden) { visto = Date.now(); return; } if (origen === 'chesscom' && Date.now() - visto > 3600e3) traer(); });
 
-/* ───── El vídeo: en 3D (0.65.0, clases/tres/); si el aparato no puede, en el tablero plano de antes (leccion.js) ───── */
-let rep = null, rep3 = null, piper = null, video = null, voz = true, plano = false, pedido = 0;
-const espera = (t, f) => { $('#vEspera').classList.toggle('oculto', t == null); if (t != null) { $('#vEsperaT').textContent = t; $('#vEsperaB').style.width = Math.round(100 * (f || 0)) + '%'; } };
-const lienzo = q => { $('#vCanvas').classList.toggle('oculto', q !== 2); $('#v3Canvas').classList.toggle('oculto', q !== 3); };
-async function verVideo(g) {   // g: { tres: () => guion de errores.js, plano: () => guion de leccion.js }
-  const mio = ++pedido; video = g; $('#video').hidden = false; $('#vNota').textContent = ''; lienzo(0); plano = false;
-  if (rep) rep.parar(); if (rep3) rep3.parar(); else rep3 = new Reproductor3D($('#v3Canvas')); rep3.voz(voz); rep3.abrir();
-  // la voz 1 (Piper carlfm): la primera vez se descarga (unos 57 MB) y queda guardada
-  if (voz && !piper) {
-    espera('Preparando la voz (solo la primera vez: unos 57 MB)…', 0);
-    try { piper = await VozPiper.cargar('voz/', f => { if (mio === pedido) espera('Descargando la voz, solo la primera vez…', f); }); } catch (e) { console.warn('voz 1:', e && e.message); $('#vNota').textContent = 'La voz 1 no ha cargado: uso la del móvil.'; }
-    if (mio !== pedido) return;
-  }
-  try {
-    espera('Preparando su vídeo en 3D…', 0);
-    const ok = await rep3.preparar(g.tres(), piper, f => espera('Preparando su vídeo en 3D…', f)); if (!ok || mio !== pedido) return;
-    espera(null); lienzo(3); rep3.seguir(0);
-  } catch (e) {
-    console.warn('vídeo 3D:', e && e.message); if (mio !== pedido) return;
-    plano = true; espera(null); lienzo(2); if (!rep) rep = new L.Reproductor($('#vCanvas')); rep.voz(voz); if (voz) await rep.prepararVoz('voz/'); if (mio === pedido) rep.reproducir(g.plano());
-  }
+/* ───── Los vídeos: se ven en visor.js; si el aparato no puede con el 3D, en el tablero plano de antes (leccion.js) ───── */
+const VER = 4;   // sube si cambia lo que se guarda de un análisis
+let rep = null;
+function verVideo(titulo, guion, plano) {
+  Visor.abrir({ titulo, guion, fallo: async () => { if (!plano) return; $('#video').hidden = false; if (!rep) rep = new L.Reproductor($('#vCanvas')); rep.parar(); rep.voz(true); await rep.prepararVoz('voz/'); if (!$('#video').hidden) rep.reproducir(plano()); $('#vOtra').onclick = () => { rep.parar(); rep.reproducir(plano()); }; } });
 }
-$('#v3Canvas').onclick = () => { if (rep3) rep3.tocar(); };
-$('#bVideo').onclick = () => {
-  if (!actual) return;
-  const otras = actual.hist.filter(e => e.id !== idDe(actual.an));
-  const o = { nivel: actual.niv, elo: actual.elo, repetidos: P.repetidos(otras), nHist: otras.length }, { an, lado } = actual;
-  verVideo({ tres: () => Errores3D.guionPartida(an, lado, o), plano: () => L.guionPartida(an, lado, '', o) });
-};
-$('#vOtra').onclick = () => { if (!video) return; if (plano) { rep.parar(); rep.reproducir(video.plano()); } else if (rep3.estado()) rep3.seguir(0); };
-$('#vVoz').onclick = () => { voz = !voz; $('#vVoz').setAttribute('aria-pressed', voz); $('#vVoz').textContent = voz ? '🔊 Voz' : '🔇 Sin voz'; if (rep) rep.voz(voz); if (rep3) rep3.voz(voz); };
-$('#vCerrar').onclick = () => { pedido++; if (rep) rep.parar(); if (rep3) rep3.cerrar(); espera(null); $('#video').hidden = true; };
-$('#vGrabar').onclick = async () => {
-  if (!video || (plano ? !rep : !rep3.estado())) return;
-  if (plano) rep.parar(); $('#vNota').textContent = piper && voz ? 'Grabando el vídeo con la voz y los subtítulos…' : 'Grabando el vídeo (con subtítulos; la voz del móvil no se puede grabar)…';
-  const mio = pedido, blob = plano ? await rep.grabar(video.plano()) : await rep3.grabar(); if (mio !== pedido) return;
-  if (!blob) { $('#vNota').textContent = 'Este aparato no deja grabar el vídeo.'; return; }
-  const ext = /mp4/.test(blob.type) ? 'mp4' : 'webm', nombre = `leccion-ajedrez.${ext}`;
-  try {
-    const f = new File([blob], nombre, { type: blob.type });
-    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Lección de ajedrez' }); $('#vNota').textContent = 'Listo.'; return; }
-  } catch (e) {}
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
-  $('#vNota').textContent = 'Vídeo guardado: ' + nombre;
-};
+$('#vCerrar').onclick = () => { if (rep) rep.parar(); $('#video').hidden = true; };
+const conPrevia = j => Object.assign({ previa: j.i ? actual.an.partida.ucis[j.i - 1] : null }, j);
+function opcionesVideo() { const otras = actual.hist.filter(e => e.id !== idDe(actual.an)); return { nivel: actual.niv, elo: actual.elo, repetidos: P.repetidos(otras), nHist: otras.length }; }
+const rivalDe = () => { const t = actual.an.partida.tags; return (actual.lado ? t.White : t.Black) || 'tu rival'; };
+const guionPuzles = () => Errores3D.guionPuzles(actual.an.jugadas.filter(j => j.texto && j.lado === actual.lado).map(conPrevia), actual.lado, rivalDe());
+$('#bVideo').onclick = () => { if (!actual) return; const { an, lado } = actual, o = opcionesVideo(); verVideo(`Contra ${rivalDe()}`, () => Errores3D.guionPartida(an, lado, o), () => L.guionPartida(an, lado, '', o)); };
+$('#bPuzles').onclick = () => { if (actual) verVideo(`Puzles contra ${rivalDe()}`, guionPuzles); };
 window.__profesor = { partidas: () => partidas, hist: () => hist, analizarPartida, leerPGN: P.leerPGN, verVideo, estado: () => actual };
 </script>
 </body>

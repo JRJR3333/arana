@@ -1,15 +1,24 @@
 // Guarda la app para que abra sin conexión. Cambie la versión al publicar cambios.
-const V = 'arana-v60';
-const FILES = ['./', './index.html', './ajedrez/', './ajedrez/index.html', './ajedrez/motor.js', './ajedrez/sala.js', './ajedrez/worker.js', './ajedrez/gpu.js', './ajedrez/red.js', './ajedrez/mcts.js', './ajedrez/gpu.html', './ajedrez/piezas.js', './ajedrez/profesor.html', './ajedrez/profesor.js', './ajedrez/partidas.js', './ajedrez/nav.js', './ajedrez/leccion.js', './ajedrez/clases.html', './ajedrez/clases/dibujo.js', './ajedrez/clases/tres/clase3d.js', './ajedrez/clases/tres/guion.js', './ajedrez/clases/tres/errores.js', './ajedrez/clases/tres/sonido.js', './ajedrez/clases/tres/reproductor.js', './ajedrez/clases/tres/three.min.js', './ajedrez/clases/indice.json', './ajedrez/voz/voz.js', './ajedrez/stockfish/stockfish-19-lite-single.js', './ajedrez/stockfish/stockfish-19-lite-single.wasm', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const V = 'arana-v62';
+const FILES = ['./', './index.html', './ajedrez/', './ajedrez/index.html', './ajedrez/motor.js', './ajedrez/sala.js', './ajedrez/worker.js', './ajedrez/gpu.js', './ajedrez/red.js', './ajedrez/mcts.js', './ajedrez/gpu.html', './ajedrez/piezas.js', './ajedrez/profesor.html', './ajedrez/profesor.js', './ajedrez/partidas.js', './ajedrez/nav.js', './ajedrez/leccion.js', './ajedrez/clases.html', './ajedrez/clases/dibujo.js', './ajedrez/clases/tres/clase3d.js', './ajedrez/clases/tres/guion.js', './ajedrez/clases/tres/errores.js', './ajedrez/clases/tres/sonido.js', './ajedrez/clases/tres/reproductor.js', './ajedrez/ideas.js', './ajedrez/visor.js', './ajedrez/clases/tres/three.min.js', './ajedrez/clases/indice.json', './ajedrez/voz/voz.js', './ajedrez/voz/obrero.js', './ajedrez/stockfish/stockfish-19-lite-single.js', './ajedrez/stockfish/stockfish-19-lite-single.wasm', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES))); self.skipWaiting(); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k))))); self.clients.claim(); });
+// Lo que pesa y no cambia (la voz de los vídeos, 57 MB) va aparte: una versión nueva no obliga a descargarlo otra vez (0.70.0)
+const FIJO = 'arana-voz-1', esFijo = u => /\/ajedrez\/voz\/(?!voz\.js|obrero\.js)/.test(new URL(u).pathname);
+async function limpiar() {
+  const fijo = await caches.open(FIJO);
+  for (const k of (await caches.keys()).filter(k => k !== V && k !== FIJO)) {
+    const c = await caches.open(k); for (const q of await c.keys()) if (esFijo(q.url) && !(await fijo.match(q, { ignoreSearch: true }))) { const r = await c.match(q); if (r) await fijo.put(q, r).catch(() => {}); }
+    await caches.delete(k);
+  }
+}
+self.addEventListener('activate', e => { e.waitUntil(limpiar()); self.clients.claim(); });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url);
   if (u.origin !== location.origin) return;   // Lichess y demás: siempre a la red
   // Stockfish y las piezas no cambian: primero lo guardado (no se vuelve a descargar 1,8 MB cada vez)
-  if (/\/ajedrez\/(stockfish\/|piezas\.js|voz\/(?!voz\.js))/.test(u.pathname)) {
-    e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request).then(x => { const c = x.clone(); caches.open(V).then(k => k.put(e.request, c)).catch(() => {}); return x; })));
+  if (/\/ajedrez\/(stockfish\/|piezas\.js|voz\/(?!voz\.js|obrero\.js))/.test(u.pathname)) {
+    e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request).then(x => { const c = x.clone(); if (x.ok) caches.open(esFijo(e.request.url) ? FIJO : V).then(k => k.put(e.request, c)).catch(() => {}); return x; })));
     return;
   }
   // Red primero (para ver cambios), caché si no hay conexión
