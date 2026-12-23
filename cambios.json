@@ -1,5 +1,18 @@
 [
  {
+  "v": "0.73.0",
+  "fecha": "2026-12-23",
+  "mejoras": [
+   {
+    "id": "0.73.0-1",
+    "tipo": "funcionalidad",
+    "titulo": "El repertorio, mejor explicado",
+    "detalle": "Lo pidió Juan: vídeos más largos. Cada línea cuenta el plan, el porqué de cada jugada, la idea del rival, los errores que salen en sus partidas con su castigo, qué hacer si se equivoca el otro y cómo sigue la partida.",
+    "probar": "Profesor → Repertorio → Escocesa → «4…Cxd4: lo que más te juegan» → vídeo."
+   }
+  ]
+ },
+ {
   "v": "0.72.0",
   "fecha": "2026-12-23",
   "mejoras": [

@@ -116,7 +116,7 @@ const A = [
   ['Dos caballos: 2.Cc3 y 3.Cf3', 'e4 c6 Nc3 d5 Nf3 Bg4 {Aquí el alfil va a g4: con …Af5 te ganarían tiempos. | c8g4v} h3 Bxf3 {Cambia sin dudar. | g4f3v} Qxf3 e6 {Estructura perfecta y sin alfil malo. | e6d5v}'],
   ['2.d3: el plan tranquilo', 'e4 c6 d3 d5 Nd2 e5 {Si no ocupan el centro, ocúpalo tú. | d5 e5} Ngf3 Bd6 {Defiendes e5. | d6e5v} g3 Nf6 Bg2 O-O {Juega cómodo: luego …Te8. | f8e8o}'],
   ['2.Ac4 y 4.Ab3', 'e4 c6 Bc4 d5 {Atacas el alfil y el peón a la vez. | d5c4r d5e4r} exd5 cxd5 Bb3 Nf6 {Lo que ya juegas: 67 %. | f6d5v} d4 Nc6 {Desarrollo y presión en d4. | c6d4r} Nf3 e6 {Firme. Luego …Ae7 y enroque. | f8e7o}'],
-  ['2.Ac4 y 4.Ab5+', 'e4 c6 Bc4 d5 exd5 cxd5 Bb5+ Bd7 {Tu …Cc6 no es mala, pero sacas el 39 %. Así cambias alfiles y se acabó su presión. | d7b5v} Bxd7+ Nxd7 {Desarrollas al recapturar. | b8d7v} d4 e6 {Sin alfil malo y con el centro firme. | e6d5v}'],
+  ['2.Ac4 y 4.Ab5+', 'e4 c6 Bc4 d5 exd5 cxd5 Bb5+ Bd7 {Tu …Cc6 no es mala jugada, pero sacas el 39 %. Así cambias alfiles y se acabó su presión. | d7b5v} Bxd7+ Nxd7 {Desarrollas al recapturar. | b8d7v} d4 e6 {Sin alfil malo y con el centro firme. | e6d5v}'],
   ['2.f4: el avance de peones', 'e4 c6 f4 d5 e5 Bf5 {Fuera antes de …e6. | c8f5v} Nf3 e6 d4 c5 {Contra la base de la cadena. | c5d4r}']
   ] },
 
