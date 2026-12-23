@@ -1,5 +1,18 @@
 [
  {
+  "v": "0.71.0",
+  "fecha": "2026-12-23",
+  "mejoras": [
+   {
+    "id": "0.71.0-1",
+    "tipo": "funcionalidad",
+    "titulo": "La teoría, en el reproductor nuevo",
+    "detalle": "Los vídeos de teoría se ven ya como los de clases y partidas: a pantalla completa, con barra para moverse y botón de guardar. Al cerrarlos, la ficha sigue donde estaba.",
+    "probar": "Profesor → Teoría → Caro-Kann → «▶ Vídeo». Mueva la barra, ciérrelo y siga con el paso a paso."
+   }
+  ]
+ },
+ {
   "v": "0.70.0",
   "fecha": "2026-12-23",
   "mejoras": [
