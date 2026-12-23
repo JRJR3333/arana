@@ -11,7 +11,7 @@ const buscar = (pos, san) => { const ls = M.legal(pos); return ls.find(m => M.sa
 /* ───── Las aperturas, con sus jugadas ya comprobadas ───── */
 /* a: {id, color, lineas:[[nombre, texto]]…} → lineas:[{id, nombre, jugadas:[{san, uci, fen, fenD, epd, suya, num, nota, flechas, marcas}]}] */
 function preparar(a) {
-  return Object.assign({}, a, { lineas: a.lineas.map(([nombre, txt], k) => {
+  const x = Object.assign({}, a, { lineas: a.lineas.map(([nombre, txt], k) => {
     const pos = new M.Pos(M.INICIO), jugadas = L.leerLinea(txt).map(j => {
       const m = buscar(pos, j.san); if (!m) throw new Error(`${a.nombre} · ${nombre}: no entiendo «${j.san}»`);
       const x = Object.assign({ uci: M.uci(m), fen: pos.fen(), epd: epd(pos), suya: pos.side === a.color, num: pos.full, lado: pos.side }, j);
@@ -19,7 +19,16 @@ function preparar(a) {
     });
     return { id: `${a.id}/${k}`, ap: a.id, nombre, jugadas };
   }) });
+  // qué estudiar primero: cada fila, con su línea y el sitio exacto de la jugada
+  x.mapa = (a.mapa || []).map(([rival, tu, para, linea, veces]) => {
+    const l = x.lineas.find(l => l.nombre === linea), i = l ? l.jugadas.findIndex((j, i) => i && j.suya && j.san === tu && l.jugadas[i - 1].san === rival) : -1;
+    if (i < 0) throw new Error(`${a.nombre}, mapa: ${rival} ${tu} no está en «${linea}»`);
+    return { l, i, para, veces };
+  });
+  return x;
 }
+/* Las líneas de una apertura, con lo que hay que estudiar primero delante */
+const porOrden = a => [...new Set([...a.mapa.map(f => f.l), ...a.lineas])];
 /* Una línea escrita por Juan (en español o en inglés, con números o sin ellos) → texto de lineas.js */
 function leerSuya(txt) {
   const g = P.leerPartida(txt.replace(/\d+\s*\.+/g, ' ').replace(/…/g, ' ')); if (!g.error) return g.sans;
@@ -44,7 +53,7 @@ function estadoLinea(l, tarjetas, ahora) {
 function dominio(a, tarjetas) { const v = new Map(); for (const l of a.lineas) for (const j of suyas(l)) { const t = tarjetas[clave(l, j)]; v.set(j.epd, Math.min(DOMINADA, t ? t.c : 0)); } return v.size ? Math.round(100 * [...v.values()].reduce((a, b) => a + b, 0) / (DOMINADA * v.size)) : 0; }
 /* Qué practicar ahora: primero lo que toca repasar, luego algo nuevo; pocas de una vez */
 function cola(aps, tarjetas, n, ahora) {
-  const ls = aps.flatMap(a => a.lineas).map(l => ({ l, e: estadoLinea(l, tarjetas, ahora) })).filter(x => x.e.toca);
+  const ls = aps.flatMap(porOrden).map(l => ({ l, e: estadoLinea(l, tarjetas, ahora) })).filter(x => x.e.toca);
   const repaso = ls.filter(x => !x.e.nueva), nuevas = ls.filter(x => x.e.nueva), out = repaso.slice(0, n);
   // de las nuevas, una de cada apertura por turnos, para no hacer toda una y nada de las demás
   const por = new Map(); for (const x of nuevas) (por.get(x.l.ap) || por.set(x.l.ap, []).get(x.l.ap)).push(x);
@@ -111,6 +120,21 @@ function guionLinea(a, l) {
   return { formato: 3, n: 0, tema: 'Repertorio', titulo: a.nombre, nombre: l.nombre, yo: a.color, escenas };
 }
 
-const API = { epd, preparar, leerSuya, anotar, estadoLinea, dominio, cola, empieza, comparar, texto, hablar, guionLinea, DOMINADA };
+/* El vídeo resumen de una apertura: qué estudiar primero y qué sirve en otras partidas */
+function guionResumen(a) {
+  const di = j => { const p = new M.Pos(j.fen); return P.decir(p, M.parseUci(p, j.uci)); }, n = a.mapa.length;
+  const escenas = a.mapa.map((f, k) => {
+    const js = f.l.jugadas, r = js[f.i - 1], t = js[f.i], previas = js.slice(Math.max(0, f.i - 3), f.i - 1);   // un poco antes, para ver cómo se llega
+    const golpes = previas.length ? [{ voz: `${k ? '' : 'Esto es lo primero que tienes que estudiar. '}${previas.map(j => '|' + di(j)).join(', ').replace(/^\|./, x => x.toUpperCase())}.`, an: previas.map(j => j.uci), cam: 'general' }] : [];
+    golpes.push({ voz: `Si tu rival juega |${di(r)}, tú, |${di(t)}. ${hablar(f.para)}`, an: [r.uci, t.uci], cam: 'medio', senala: t.flechas.length ? [t.flechas.map(([d, h, c]) => `${d}-${h} ${COLOR[c]}`)] : [] });
+    if (f.veces) golpes.push({ voz: `Te lo han jugado ${f.veces} veces.`, cam: 'general' });
+    return { truco: `${k + 1} DE ${n}`, titulo: `Si ${texto([r.san], f.i - 1)}, tú ${P.sanES(t.san)}`, fijate: a.truco || '', tono: 'v', desde: previas.length ? previas[0].fen : r.fen, ult: f.i - 1 - previas.length > 0 ? js[f.i - 2 - previas.length].uci : null, golpes };
+  });
+  const ult = a.mapa[n - 1].l.jugadas, fin = ult[ult.length - 1];
+  (a.otras || []).forEach((x, k) => { if (!k) escenas.push({ truco: 'EN OTRAS PARTIDAS', titulo: 'Esto te sirve siempre', fijate: '', tono: '', desde: fin.fenD, ult: fin.uci, golpes: [] }); escenas[n].golpes.push({ voz: hablar(x), cam: 'general' }); });
+  return { formato: 3, n: 0, tema: 'Repertorio', titulo: a.nombre, nombre: 'Qué estudiar', yo: a.color, escenas };
+}
+
+const API = { epd, preparar, leerSuya, anotar, estadoLinea, dominio, cola, empieza, comparar, texto, hablar, guionLinea, guionResumen, porOrden, DOMINADA };
 if (NODE) module.exports = API; else root.Repertorio = API;
 })(typeof self !== 'undefined' ? self : this);

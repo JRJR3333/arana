@@ -76,7 +76,7 @@ summary{cursor:pointer; min-height:44px; display:flex; align-items:center; font-
     <div id="tira" aria-label="Jugadas"></div>
   </section>
 </main>
-<div id="video" hidden role="dialog" aria-label="Vídeo de la línea">
+<div id="video" hidden role="dialog" aria-label="Vídeo del repertorio">
   <canvas id="v3" width="1080" height="1920" aria-label="Vídeo en 3D: toque para pausar o seguir"></canvas>
   <div id="vEspera" hidden role="status"><p id="vEsperaT"></p><div class="barra"><i id="vEsperaB"></i></div></div>
   <div class="fila"><button class="btn sec" id="vOtra">↺ Otra vez</button><button class="btn" id="vCerrar">Cerrar</button></div>
@@ -193,13 +193,21 @@ function verAp(id) {
   <section class="card"><h2>${esc(a.nombre)}</h2><p class="nota">${a.color ? 'Con negras contra' : 'Con blancas tras'} ${esc(a.contra)} · dominada al ${d} %</p>
     ${a.por ? `<p>${esc(a.por)}</p>` : ''}${a.plan ? `<h3>El plan</h3><ul>${a.plan.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${a.ojo ? `<p class="ojo"><b>Fíjate:</b> ${esc(a.ojo)}</p>` : ''}
     <div class="fila" style="margin-top:12px"><button class="btn" id="aPrac">Practicar todas</button>${a.clase && clases.includes(a.clase) ? `<button class="btn vid" id="aClase">▶ Clase ${a.clase}</button>` : ''}</div></section>
-  <section class="card"><h2>Líneas</h2>${a.lineas.map((l, i) => { const e = R.estadoLinea(l, E.tarjetas); return `<button class="ap" data-l="${i}"><span class="q"><b>${esc(l.nombre)}</b><small>${esc(R.texto(l.jugadas.slice(0, 8).map(j => j.san)))}${l.jugadas.length > 8 ? '…' : ''}${!e.nueva && e.toca ? ' <span class="toca">· toca repasar</span>' : ''}</small></span><span class="pct${e.pct >= 100 ? ' ya' : ''}">${e.nueva && !e.pct ? 'nueva' : e.pct + ' %'}</span></button>`; }).join('')}</section>
+  ${a.mapa.length ? `<section class="card"><h2>Qué estudiar primero</h2><p class="nota">Lo más importante, por orden. Con esto ya puedes jugarla.</p>
+    ${a.mapa.map((f, i) => { const r = f.l.jugadas[f.i - 1], t = f.l.jugadas[f.i], e = R.estadoLinea(f.l, E.tarjetas); return `<button class="ap" data-m="${i}"><span class="pct" style="min-width:20px;text-align:left">${i + 1}</span><span class="q"><b>Si ${esc(R.texto([r.san], f.i - 1))}, tú ${esc(P.sanES(t.san))}</b><small>${esc(f.para)}${f.veces ? ` Te lo han jugado ${f.veces} veces.` : ''}</small></span><span class="pct${e.pct >= 100 ? ' ya' : ''}">${e.pct ? e.pct + ' %' : ''}</span></button>`; }).join('')}
+    <div class="fila" style="margin-top:10px"><button class="btn vid" id="aRes">▶ Vídeo resumen</button><button class="btn sec" id="aEst">Practicar estas</button></div></section>
+  <section class="card"><h2>Te sirve en otras situaciones</h2><ul>${a.otras.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
+  <section class="card"><h2>Todas las líneas</h2>${a.lineas.map((l, i) => { const e = R.estadoLinea(l, E.tarjetas); return `<button class="ap" data-l="${i}"><span class="q"><b>${esc(l.nombre)}</b><small>${esc(R.texto(l.jugadas.slice(0, 8).map(j => j.san)))}${l.jugadas.length > 8 ? '…' : ''}${!e.nueva && e.toca ? ' <span class="toca">· toca repasar</span>' : ''}</small></span><span class="pct${e.pct >= 100 ? ' ya' : ''}">${e.nueva && !e.pct ? 'nueva' : e.pct + ' %'}</span></button>`; }).join('')}</section>
   <div class="fila">${cam && !act ? '<button class="btn sec" id="aUsar">Usarla ahora</button>' : ''}<button class="btn sec" id="aGrupo">${cam ? 'Pasar al fijo' : 'Pasar a «para ir cambiando»'}</button>${a.propia ? `<button class="btn sec" id="aBorrar">${borrar ? '¿Seguro? Borrar' : 'Borrar'}</button>` : ''}</div>`;
-  $('#aVolver').onclick = verLista; $('#aPrac').onclick = () => practicar(a.lineas.slice());
+  $('#aVolver').onclick = verLista; $('#aPrac').onclick = () => practicar(R.porOrden(a));
   if ($('#aClase')) $('#aClase').onclick = () => { location.href = `clases.html?n=${a.clase}${PLAT ? '&plat=' + encodeURIComponent(PLAT) : ''}`; };
   if ($('#aUsar')) $('#aUsar').onclick = () => { E.ahora[a.color] = id; guarda(); comp = null; verAp(id); };
   $('#aGrupo').onclick = () => { E.grupos[id] = cam ? 'fijo' : 'cambiante'; guarda(); cargar(); comp = null; verAp(id); };
   if ($('#aBorrar')) $('#aBorrar').onclick = () => { if (!borrar) { borrar = true; return verAp(id); } E.propias = E.propias.filter(x => x.id !== id); guarda(); cargar(); comp = null; verLista(); };
+  if (a.mapa.length) {
+    document.querySelectorAll('#vAp [data-m]').forEach(b => { b.onclick = () => { const f = a.mapa[+b.dataset.m]; verLinea(f.l, f.i + 1); }; });
+    $('#aRes').onclick = () => video(R.guionResumen(a)); $('#aEst').onclick = () => practicar([...new Set(a.mapa.map(f => f.l))]);
+  }
   document.querySelectorAll('#vAp [data-l]').forEach(b => { b.onclick = () => verLinea(a.lineas[+b.dataset.l]); });
 }
 
@@ -233,7 +241,7 @@ function verLinea(l, desde) {
     while (s === sola && mia === sesion && k < js.length) { await adel(); await pausa(900 + (js[k - 1].nota.length) * 55); }
     if (s === sola && mia === sesion) parar();
   };
-  $('#bEsta').onclick = () => practicar([l]); $('#bVid').onclick = () => video(a, l); ir(desde || 0);
+  $('#bEsta').onclick = () => practicar([l]); $('#bVid').onclick = () => video(R.guionLinea(a, l)); ir(desde || 0);
 }
 /* Practicar: yo muevo por el rival y él contesta */
 async function practicar(ls) {
@@ -265,23 +273,23 @@ async function practicar(ls) {
     fallos += malas; if (!malas) limpias++; const ultima = q === ls.length - 1;
     decirTxt(`<span class="bien">${malas ? 'Línea terminada' : '¡Línea perfecta!'}</span> ${malas ? `Has dudado en ${n1(malas, 'jugada', 'jugadas')}: te la volveré a preguntar pronto.` : 'Te la volveré a preguntar en unos días.'}${ultima && ls.length > 1 ? `<br>${n1(limpias, 'línea', 'líneas')} sin fallos de ${ls.length}.` : ''}`);
     $('#tBot').innerHTML = `${ultima ? '<button class="btn" id="bFin">Terminar</button>' : '<button class="btn" id="bSig">Siguiente línea</button>'}<button class="btn sec" id="bRep">Repetir</button><button class="btn vid" id="bVid">▶ Vídeo 3D</button>`;
-    $('#bVid').onclick = () => video(a, l); $('#bRep').onclick = () => { practicar([l, ...ls.slice(q + 1)]); };
+    $('#bVid').onclick = () => video(R.guionLinea(a, l)); $('#bRep').onclick = () => { practicar([l, ...ls.slice(q + 1)]); };
     if (ultima) { $('#bFin').onclick = () => vuelve(); return; }
     await new Promise(ok => { $('#bSig').onclick = ok; }); if (!vivo()) return;
   }
 }
 
-/* ───── El vídeo en 3D de una línea, con la voz 1 ───── */
+/* ───── Los vídeos en 3D (de una línea o el resumen), con la voz 1 ───── */
 let rep = null, piper = null, pedido = 0;
 const espera = (t, f) => { $('#vEspera').hidden = !t; $('#v3').hidden = !!t; $('#vEsperaT').textContent = t || ''; $('#vEsperaB').style.width = Math.round(100 * (f || 0)) + '%'; };
-async function video(a, l) {
+async function video(guion) {
   const mio = ++pedido; $('#video').hidden = false; $('#vNota').textContent = ''; if (rep) rep.parar(); else rep = new Reproductor3D($('#v3')); rep.abrir();
   if (!piper) {
     espera('Preparando la voz (solo la primera vez: unos 57 MB)…', 0);
     try { piper = await VozPiper.cargar('voz/', f => { if (mio === pedido) espera('Descargando la voz, solo la primera vez…', f); }); } catch (e) { console.warn('voz 1:', e && e.message); $('#vNota').textContent = 'La voz 1 no ha cargado: uso la del móvil.'; }
     if (mio !== pedido) return;
   }
-  try { espera('Preparando tu vídeo en 3D…', 0); const ok = await rep.preparar(R.guionLinea(a, l), piper, f => { if (mio === pedido) espera('Preparando tu vídeo en 3D…', f); }); if (!ok || mio !== pedido) return; espera(null); rep.seguir(0); }
+  try { espera('Preparando tu vídeo en 3D…', 0); const ok = await rep.preparar(guion, piper, f => { if (mio === pedido) espera('Preparando tu vídeo en 3D…', f); }); if (!ok || mio !== pedido) return; espera(null); rep.seguir(0); }
   catch (e) { console.warn('vídeo 3D:', e && e.message); if (mio === pedido) { espera('Este aparato no puede hacer el vídeo en 3D. Usa «Reproducir» en el tablero.', 0); } }
 }
 $('#v3').onclick = () => { if (rep) rep.tocar(); };

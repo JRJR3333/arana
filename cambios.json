@@ -7,7 +7,7 @@
     "id": "0.68.0-1",
     "tipo": "funcionalidad",
     "titulo": "Su repertorio de aperturas",
-    "detalle": "Lo pidió Juan: uno fijo (Escocesa con blancas, Caro-Kann con negras y qué hacer contra lo demás) y otro para ir cambiando. 91 líneas elegidas mirando sus partidas y comprobadas con Stockfish, con el porqué de las jugadas, flechas y un vídeo en 3D de cada una. Puede añadir las suyas y pasar una apertura de un grupo a otro.",
+    "detalle": "Lo pidió Juan: uno fijo (Escocesa con blancas, Caro-Kann con negras y qué hacer contra lo demás) y otro para ir cambiando. 91 líneas elegidas mirando sus partidas y comprobadas con Stockfish, con el porqué de las jugadas, flechas y un vídeo en 3D de cada una. Cada apertura empieza por «Qué estudiar primero» (lo que más le juegan), «Te sirve en otras situaciones» y un vídeo resumen. Puede añadir las suyas y pasar una apertura de un grupo a otro.",
     "probar": "Abra el profesor, pestaña «Repertorio», toque «Caro-Kann» y una línea: «▶ Vídeo 3D» la explica."
    },
    {

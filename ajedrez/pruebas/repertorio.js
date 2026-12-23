@@ -31,6 +31,7 @@ console.log(`${APERTURAS.length} aperturas, ${nl} líneas, ${posiciones.size} ju
 {
   const R = require('../repertorio/entreno.js'), G = require('../clases/tres/guion.js'), aps = APERTURAS.map(R.preparar), T = {};
   for (const a of aps) for (const l of a.lineas) try { const E = G.construir(R.guionLinea(a, l)), v = E.flatMap(e => e.golpes.map(g => g.voz)).join(' '); if (/…|undefined|%|\b[CATDR]x?[a-h][1-8]/.test(v)) mal(`vídeo ${a.id} · ${l.nombre}: ${v.match(/.{0,20}(…|undefined|%|\b[CATDR]x?[a-h][1-8]).{0,20}/)[0]}`); } catch (e) { mal(`vídeo ${a.id} · ${l.nombre}: ${e.message}`); }
+  for (const a of aps) try { if (a.mapa.length < 3 || a.otras.length < 2) mal(`${a.id}: falta qué estudiar`); const v = G.construir(R.guionResumen(a)).flatMap(e => e.golpes.map(g => g.voz)).join(' '); if (/…|undefined|%|\b[CATDR]x?[a-h][1-8]/.test(v)) mal(`resumen ${a.id}: ${v.match(/.{0,20}(…|undefined|%|\b[CATDR]x?[a-h][1-8]).{0,20}/)[0]}`); } catch (e) { mal(`resumen ${a.id}: ${e.message}`); }
   const ck = aps.find(a => a.id === 'carokann'), l = ck.lineas[0], js = l.jugadas.filter(j => j.suya), t0 = 1e12, D = 864e5;
   if (R.empieza(l, T) !== 1 || !R.estadoLinea(l, T, t0).nueva) mal('una línea nueva empieza en la primera jugada de Juan');
   for (const j of js) { R.anotar(T, l, j, true, t0); R.anotar(T, l, j, true, t0 + 1000); }
